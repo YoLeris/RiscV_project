@@ -8,7 +8,7 @@ PWD=$(shell pwd)
 # VERILOG_SOURCES = $(PWD)/src/rtl/*
 
 TOPLEVEL := ALU
-MODULE := test_add
+# MODULE ?= test_add test_or
 
 
 # clean:

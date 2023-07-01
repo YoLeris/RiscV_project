@@ -11,10 +11,10 @@ from cocotb.types.range import Range
 
 import random
 
-NUM_TEST = 100
+NUM_TEST = 10000
 
 @cocotb.test()
-async def my_first_test(dut):
+async def add_op_test(dut):
     """Try accessing the design."""
 
     cocotb.start_soon(Clock(dut.clk, 10, units="ns").start())
@@ -23,6 +23,7 @@ async def my_first_test(dut):
     dut.rst.value = 1
     for _ in range(3):
         await RisingEdge(dut.clk)
+        await Timer(0.1, units="ns")
         assert dut.word_output.value == 0, f"Reset value incorrect : {dut.word_output.value}, expecting 0"
     dut.rst.value = 0
 
@@ -33,9 +34,10 @@ async def my_first_test(dut):
         b = random.getrandbits(32)
         c = a + b 
         expected = LogicArray(c, Range(32, 'downto', 0))
-        print(expected[31:0])
+        # print(expected[31:0])
         dut.word_in_a.value = a
         dut.word_in_b.value = b
+        dut.operation.value = 0
         await FallingEdge(dut.clk)
         assert dut.word_output.value == BinaryValue(expected[31:0].integer, bigEndian=False), f"Output value incorrect : {hex(dut.word_output.value.integer)}, expecting {hex(expected.integer)} a {hex(a)} b {hex(b)}" #BinaryValue(a + b, n_bits=32)}"
  
