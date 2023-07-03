@@ -1,0 +1,47 @@
+
+localparam NUM_REGISTER = 32;
+
+module RiscV_integer_registers_state #(
+    parameter integer XLEN = 32,
+    parameter integer LOG2_XLEN = 5
+) (
+    input   logic                   clk,
+    input   logic                   rst,
+    input   logic[LOG2_XLEN-1:0]    rd_reg1_index,
+    input   logic[LOG2_XLEN-1:0]    rd_reg2_index,
+    input   logic[LOG2_XLEN-1:0]    wr_reg_index,
+    input   logic[XLEN-1:0]         wr_reg_word,
+    output  logic[XLEN-1:0]         rd_reg1_word,
+    output  logic[XLEN-1:0]         rd_reg2_word
+);
+
+logic[XLEN-1:0] register_array[NUM_REGISTER];     // add global parameter for number of register.
+logic[XLEN-1:0] new_rd_reg1_word;
+logic[XLEN-1:0] new_rd_reg2_word;
+
+assign register_array[0] = '0;
+
+always_ff @( posedge clk, rst ) begin
+    if (rst) begin
+        rd_reg1_word <= 0;
+        rd_reg2_word <= 0;
+        for (int i = 0; i < NUM_REGISTER; i++)
+            register_array[i] <= '0;
+    end
+    else begin
+        rd_reg1_word <= new_rd_reg1_word;
+        rd_reg2_word <= new_rd_reg2_word;
+        register_array[wr_reg_index] <= wr_reg_word;
+    end
+end
+
+always_comb begin
+    new_rd_reg1_word = '0;
+    new_rd_reg2_word = '0;
+
+    new_rd_reg1_word = register_array[rd_reg1_index];
+    
+    new_rd_reg2_word = register_array[rd_reg2_index];
+end
+
+endmodule
