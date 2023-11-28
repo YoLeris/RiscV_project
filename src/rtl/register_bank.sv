@@ -11,6 +11,7 @@ module RiscV_integer_registers_state #(
     input   logic[LOG2_XLEN-1:0]    rd_reg2_index,
     input   logic[LOG2_XLEN-1:0]    wr_reg_index,
     input   logic[XLEN-1:0]         wr_reg_word,
+    input   logic                   wr_en,
     output  logic[XLEN-1:0]         rd_reg1_word,
     output  logic[XLEN-1:0]         rd_reg2_word
 );
@@ -31,7 +32,9 @@ always_ff @( posedge clk, rst ) begin
     else begin
         rd_reg1_word <= new_rd_reg1_word;
         rd_reg2_word <= new_rd_reg2_word;
-        register_array[wr_reg_index] <= wr_reg_word;
+        if (wr_en) begin
+            register_array[wr_reg_index] <= wr_reg_word;
+        end
     end
 end
 

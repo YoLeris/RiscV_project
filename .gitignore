@@ -1,0 +1,11 @@
+results.xml
+__pycache__
+dist/val-0.0.0-py3.10.egg
+**/__init__.py
+**/dump.fst
+.o
+.dist
+.a
+val.egg-info/
+venv/
+**/sim_build/

@@ -17,7 +17,7 @@ $(info MODULE_ARG value $(MODULE_ARG))
 
 
 alu: $(VERILOG_SOURCES)
-	$(MAKE) -C src/val/tests/alu VERILOG_SOURCES=$(VERILOG_SOURCES) $(MODULE_ARG)
+	$(MAKE) -C src/val/alu VERILOG_SOURCES=$(VERILOG_SOURCES)
 	
 reg_bank: $(VERILOG_SOURCES)
 	$(MAKE) -C src/val/tests/register_bank VERILOG_SOURCES=$(VERILOG_SOURCES) $(MODULE_ARG)
