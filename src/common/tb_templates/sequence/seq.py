@@ -1,6 +1,6 @@
 from pyuvm import *
-from val.tb_templates.sequence.seq_item import SeqItem
-from val.tb_templates.env.ops import Ops
+from .seq_item import SeqItem
+from env.ops import Ops
 
 
 class Seq(uvm_sequence):

@@ -3,7 +3,7 @@ import pyuvm
 from env.env import Env
 from cocotb.triggers import ClockCycles
 
-from val.tb_templates.sequence.seq import AluSeqAllOp
+from sequence.seq import AluSeqAllOp
 
 
 @pyuvm.test()

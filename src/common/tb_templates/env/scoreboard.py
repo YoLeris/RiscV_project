@@ -1,6 +1,6 @@
 from pyuvm import *
 from .bfm import prediction
-from val.tb_templates.sequence.seq_item import SeqItem
+from sequence.seq_item import SeqItem
 
 
 class CallCounted:

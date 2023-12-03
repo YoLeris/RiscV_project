@@ -1,7 +1,7 @@
 from pyuvm import *
 from .bfm import AluOps, Bfm
 from .scoreboard import AluScoreboard
-from val.tb_templates.sequence.seq_item import SeqItem
+from sequence.seq_item import SeqItem
 
 #TODO Add a class working as an interface to make writing to signal more easy/portable
 #TODO Add the top level file and set it up automatically

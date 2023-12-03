@@ -6,7 +6,7 @@ from cocotb.types.range import Range
 import random
 
 from pyuvm import utility_classes
-from val.tb_templates.sequence.seq_item import SeqItem
+from sequence.seq_item import SeqItem
 
 
 def prediction(tr :SeqItem):

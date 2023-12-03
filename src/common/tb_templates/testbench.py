@@ -1,5 +1,6 @@
 from pyuvm import *
 from tests.base_test import BaseTest
 
-async def test_alu():
+@cocotb.test()
+async def test_alu(dut):
     await uvm_root().run_test(BaseTest)
