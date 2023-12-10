@@ -49,7 +49,7 @@ class Driver(uvm_driver):
             await self.bfm.send_op(command)
             self.seq_item_port.item_done()    
 
-class AluEnv(uvm_env):
+class Env(uvm_env):
 
     def build_phase(self):
         self.cmd_mon = Monitor("cmd_mon", self, "get_cmd")
