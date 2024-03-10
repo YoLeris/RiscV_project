@@ -3,7 +3,7 @@ import pyuvm
 from env.env import Env
 from cocotb.triggers import ClockCycles
 
-from sequence.seq import AluSeqAllOp
+from sequence.seq import Seq
 
 
 @pyuvm.test()
@@ -15,7 +15,7 @@ class BaseTest(uvm_test):
         self.logger.debug("Start run_phase")
         self.raise_objection()
         seqr = ConfigDB().get(self, "", "SEQR")
-        seq = AluSeqAllOp.create("seq")
+        seq = Seq.create("seq")
         await seq.start(seqr)
         await ClockCycles(cocotb.top.clk, 3)  # to do last transaction
         self.drop_objection()
