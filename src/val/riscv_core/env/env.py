@@ -5,6 +5,15 @@ from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.monitor import Monitor
+import enum
+
+@enum.unique
+class HTRANS_TYPE(enum.IntEnum):
+    IDLE = 0
+    BUSY = 1
+    NONSEQUENTIAL = 2
+    SEQUENTIAL = 3
+
 
 #TODO Add a class working as an interface to make writing to signal more easy/portable
 #TODO Add the top level file and set it up automatically
@@ -37,28 +46,51 @@ class Driver(uvm_driver):
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
         return super().connect_phase()
+    
+    async def WaitInstrReadReq(self):
+        htrans = 0
+        hwrite = 0
+        self.logger.debug(f"Entering WaitInstrReadReq")
+        while (HTRANS_TYPE.NONSEQUENTIAL != htrans) or (hwrite != 0):
+            await self.clk.WaitOutputSamplingTime()
+            htrans = self.dut.i_bus_htrans.value
+            hwrite = self.dut.i_bus_hwrite.value
+        self.logger.debug(f"Exiting WaitInstrReadReq")
+
 
     async def run_phase(self):
         self.dut.new_pc_addr.value = 0
         self.dut.load_pc.value = 0
         await FallingEdge(self.dut.rst)
-        await RisingEdge(self.dut.fetch_instr)
+        # await RisingEdge(self.dut.fetch_instr)
         while True:
             tr = await self.seq_item_port.get_next_item()
-            self.logger.info(f"Transaction received : {tr}")
+            self.logger.debug(f"Transaction received : {tr}")
 
+            # Wait for read request from the RISC
+            await self.WaitInstrReadReq()
+            haddr = self.dut.i_bus_haddr.value
+            hsize = self.dut.i_bus_hsize.value
+            hwdata = self.dut.i_bus_hwdata.value
+            hwstrb = self.dut.i_bus_hwstrb.value
+            assert hsize == 2
             # Wait for correct signals to send transaction
             await self.clk.WaitDrivingTime()
-            while self.dut.fetch_instr.value != 1:
-                await self.clk.WaitDrivingTime()
-                
+            
             for r in tr.writeReg:
                 self.reg.write_reg(r.index, r.val)
-            self.logger.info(f"Sent instruction: {tr.rv_instr}")
-            self.dut.instr_fetch_value.value = tr.rv_instr.instruction_value
-            self.dut.instr_fetch_valid.value = 1
+
+            self.logger.debug(f"Sent instruction: {tr.rv_instr}")
+            self.dut.i_bus_hresp.value = 0
+            self.dut.i_bus_hready.value = 1
+            self.dut.i_bus_hrdata.value = tr.rv_instr.instruction_value
+            # self.dut.instr_fetch_value.value = tr.rv_instr.instruction_value
+            # self.dut.instr_fetch_valid.value = 1
+
+            # Pull down hready 
             await RisingEdge(self.clk.clk_vif.getClockSignal())
-            self.dut.instr_fetch_valid.value = 0
+            self.dut.i_bus_hready.value = 0
+            # self.dut.instr_fetch_valid.value = 0
 
             self.seq_item_port.item_done()    
 
@@ -72,7 +104,7 @@ class Env(uvm_env):
         self.seqr = uvm_sequencer("seqr", self)
         ConfigDB().set(None, "*", "SEQR", self.seqr)
         self.clk_agent = ClockAgent("clk_agent", self, 10)
-        self.reg_agent = RegisterBackdoorAgent("reg_agent", self, cocotb.top.bank_register)
+        self.reg_agent = RegisterBackdoorAgent("reg_agent", self, cocotb.top.rv_core.bank_register)
         self.reg_agent.clk_agent = self.clk_agent
         self.driver.clk = self.clk_agent
         self.driver.reg = self.reg_agent

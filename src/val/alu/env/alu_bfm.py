@@ -2,13 +2,21 @@ from cocotb.triggers import FallingEdge
 from cocotb.queue import QueueEmpty, Queue
 import cocotb
 import enum
-from cocotb.types import LogicArray
+from cocotb.types import LogicArray, Logic
 from cocotb.types.range import Range
 import random
 
 from pyuvm import utility_classes
 from sequence.alu_seq_item import AluSeqItem
 from env.alu_ops import AluOps
+
+
+def convertLogicArrayToSignedInt(val :LogicArray):
+    if val[31] == Logic('1'):
+        val = LogicArray(val[31:0].integer - 1, Range(31, 'downto', 0))
+        val = ~val
+        return - int(val[31:0].integer)
+    return int(val[31:0].integer)
 
 
 def alu_prediction(tr :AluSeqItem):
@@ -26,6 +34,12 @@ def alu_prediction(tr :AluSeqItem):
         val = tr.word_a | tr.word_b
     if tr.operation == AluOps.XOR:
         val = tr.word_a ^ tr.word_b
+    if tr.operation == AluOps.SLTU:
+        val = 1 if tr.word_a < tr.word_b else 0
+    if tr.operation == AluOps.SLT:
+        v1 = convertLogicArrayToSignedInt(LogicArray(tr.word_a, Range(31, 'downto', 0)))
+        v2 = convertLogicArrayToSignedInt(LogicArray(tr.word_b, Range(31, 'downto', 0)))
+        val = 1 if v1 < v2 else 0
     expected = LogicArray(val, Range(32, 'downto', 0))
     if tr.operation == AluOps.SLL:
         expected[31:shift_value] = shift_word[31-shift_value:0]

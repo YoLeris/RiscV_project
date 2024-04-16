@@ -1,13 +1,14 @@
 from pyuvm import *
 import random
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instruction_r import AND, OR
+from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
+from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI
 import collections
 import copy
 import queue
 
 
-available_riscv_instr = (AND, OR)
+available_riscv_instr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI)
 
 class Reg:
     def __init__(self, index, value) -> None:
@@ -56,7 +57,10 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         # self.rv_instr = random.choice(list(InstrName))
         self.rv_instr.randomize(rd_reg_to_avoid=RiscVInstructionSeqItem.unusable_register_fifo if use_queue else None)
         self.writeReg = Reg(index=self.rv_instr.rs1, value=random.getrandbits(32))
-        self.writeReg = Reg(index=self.rv_instr.rs2, value=random.getrandbits(32))
+        try:
+            self.writeReg = Reg(index=self.rv_instr.rs2, value=random.getrandbits(32))
+        except AttributeError as e:
+            pass
         self.resultReg = Reg(index=self.rv_instr.rd, value=0xdeadbeef)
         RiscVInstructionSeqItem.unusable_register_fifo.append(self.rv_instr.rd)
         if len(RiscVInstructionSeqItem.unusable_register_fifo) > RiscVInstructionSeqItem.fifo_size:

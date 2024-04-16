@@ -3,6 +3,7 @@ from .clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
+from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
 from sequence.riscv_instruction_seq_item import available_riscv_instr
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem, Reg
@@ -21,7 +22,7 @@ instrDict = {"funct": getOpcode}
 
 def setInstrDict():
     for instr in available_riscv_instr:
-        # print(instr)
+        print(instr)
         i = instr()
         if isinstance(i,R_typeRiscVInstruction):
             # print(f"{instr} is an r type")
@@ -34,6 +35,29 @@ def setInstrDict():
                 if not i.funct3 in instrDict[i.opcode]:
                     instrDict[i.opcode][i.funct3] = {"funct": getFunct7}
                 instrDict[i.opcode][i.funct3][i.funct7] = instr
+        elif isinstance(i, I_SHIFT_typeRiscVInstruction):
+            # print(f"{instr} is an r type")
+            try:
+                instrDict[i.opcode][i.funct3][i.imm7] = instr
+            except KeyError:
+                if not i.opcode in instrDict:
+                    instrDict[i.opcode] = {"funct": getFunct3}
+                
+                if not i.funct3 in instrDict[i.opcode]:
+                    instrDict[i.opcode][i.funct3] = {"funct": getFunct7}
+                instrDict[i.opcode][i.funct3][i.imm7] = instr
+            except TypeError as e:
+                print(instrDict)
+                print(instr)
+                raise e
+        elif isinstance(i, I_typeRiscVInstruction):
+            try:
+                instrDict[i.opcode][i.funct3] = instr
+            except KeyError:
+                if not i.opcode in instrDict:
+                    instrDict[i.opcode] = {"funct": getFunct3}
+                instrDict[i.opcode][i.funct3] = instr
+
 
 
 
@@ -74,7 +98,7 @@ class Monitor(uvm_component):
         return super().connect_phase()
     
     async def sampleInstruction(self):
-        instrVal = self.dut.instr_fetch_value.value
+        instrVal = self.dut.i_bus_hrdata.value
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
         instr.instruction_value = instrVal
@@ -97,7 +121,7 @@ class Monitor(uvm_component):
     async def run_phase(self):
         while True:
             await self.clk.WaitInputSamplingTime()
-            if self.dut.fetch_instr.value and self.dut.instr_fetch_valid.value:
+            if self.dut.i_bus_hready.value and (self.dut.i_bus_hresp.value == 0):
                 cocotb.start_soon(self.sampleInstruction())
             
         

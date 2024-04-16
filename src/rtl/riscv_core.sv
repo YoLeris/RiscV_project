@@ -6,14 +6,16 @@ module riscv_core #(
     input   logic           rst,
     input   logic[XLEN-1:0] new_pc_addr,
     input   logic           load_pc,
-    output  logic[XLEN-1:0] instr_fetch_addr,
-    output  logic           fetch_instr,
-    input   logic[XLEN-1:0] instr_fetch_value,
-    input   logic           instr_fetch_valid
+    // output  logic[XLEN-1:0] instr_fetch_addr,
+    // output  logic           fetch_instr,
+    // input   logic[XLEN-1:0] instr_fetch_value,
+    // input   logic           instr_fetch_valid,
+    ahb_if.master           i_bus
 );
 
 // Instruction fetch
-logic[XLEN-1:0] instr_addr;
+logic[XLEN-1:0] pc;     // TODO add the pc register in instruction fetch
+logic[XLEN-1:0] instr;
 logic change_pc;
 logic[XLEN-1:0] new_pc_value;
 
@@ -86,14 +88,16 @@ end
 instructor_fetch instructor_fetch (
     .clk(clk),
     .rst(rst),
-    .instr_addr(instr_fetch_addr),
-    .fetch_instr(fetch_instr),
-    .instr_valid(instr_fetch_valid),
+    .instruction(instr),
+    // .instr_addr(instr_fetch_addr),
+    // .fetch_instr(fetch_instr),
+    // .instr_valid(instr_fetch_valid),
     .halt_instr_fetch(instr_fetch_halt_instr_fetch),
     .new_pc_value(instr_fetch_new_pc_value),
     .change_pc(instr_fetch_change_pc),
     .load_pc(load_pc),
-    .load_pc_addr(new_pc_addr)
+    .load_pc_addr(new_pc_addr),
+    .i_bus(i_bus)
 );
 
 RiscV_integer_registers_state bank_register (
@@ -120,8 +124,8 @@ ALU alu (
 riscv_decoder decoder (
     .clk(clk),
     .rst(rst),
-    .instruction(instr_fetch_value),
-    .instr_valid(instr_fetch_valid),
+    .instruction(instr),
+    .instr_valid(i_bus.hready),
     .bank_rd_reg1_index(bank_rd_reg1_index),
     .bank_rd_reg2_index(bank_rd_reg2_index),
     .bank_wr_reg_index(bank_wr_reg_index),

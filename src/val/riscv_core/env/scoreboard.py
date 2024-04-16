@@ -1,5 +1,7 @@
 from pyuvm import *
 # from .bfm import prediction
+from sequence.riscv_instruction_r import R_typeRiscVInstruction
+from sequence.riscv_instruction_i import I_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.alu_pkg import AluOps, alu_prediction, AluSeqItem
@@ -45,10 +47,36 @@ class CallCounted:
 #     return int(expected[31:0].integer)
 def getAluOps(instr :RiscVInstruction):
     match instr.name:
+        case "ADD":
+            return AluOps.ADD
+        case "SUB":
+            return AluOps.SUB
+        case "SLL":
+            return AluOps.SLL
+        case "SRL":
+            return AluOps.SRL
+        case "SRA":
+            return AluOps.SRA
         case "AND":
             return AluOps.AND
         case "OR":
             return AluOps.OR
+        case "XOR":
+            return AluOps.XOR
+        case "ADDI":
+            return AluOps.ADD
+        case "XORI":
+            return AluOps.XOR
+        case "ORI":
+            return AluOps.OR
+        case "ANDI":
+            return AluOps.AND
+        case "SLLI":
+            return AluOps.SLL
+        case "SRLI":
+            return AluOps.SRL
+        case "SRAI":
+            return AluOps.SRA
 
 
 class Scoreboard(uvm_component):
@@ -63,6 +91,7 @@ class Scoreboard(uvm_component):
         self.logger.error = CallCounted(self.logger.error)  # Can use a simple counter instead
         self.passing_tr = 0
         self.file = open("instruction_tested.log", "w")
+        self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
 
     def connect_phase(self):
         self.tr_get_port.connect(self.tr_fifo.get_export)
@@ -72,7 +101,13 @@ class Scoreboard(uvm_component):
         results :RiscVInstructionSeqItem = tr.clone()
         #TODO Change for instruction other than R type
         word_a = int(results.writeReg[0].val)
-        word_b = int(results.writeReg[1].val)
+        if isinstance(results.rv_instr, R_typeRiscVInstruction):
+            word_b = int(results.writeReg[1].val)
+        if isinstance(results.rv_instr,I_typeRiscVInstruction):
+            if (results.rv_instr.imm & 0x800) == 0x800:     #Immediate are always sign extended
+                word_b = results.rv_instr.imm | 0xfffff000
+            else:
+                word_b = results.rv_instr.imm
         temp_tr :AluSeqItem = AluSeqItem("temp_tr", word_a, word_b, getAluOps(results.rv_instr))
         results.resultReg.val = alu_prediction(temp_tr)
         return results
@@ -82,15 +117,23 @@ class Scoreboard(uvm_component):
         while True:
             tr = await self.tr_get_port.get()
             predicted_result = self.prediction(tr)
-            if predicted_result == tr:
-                self.passing_tr += 1
-                self.logger.info(f"PASSED: {tr}")
-                self.file.write(f"PASSED: {tr}\n")
-            else:
-                self.logger.error(f"FAILED: \n" \
-                                  f"    expected transaction : {predicted_result}\n" \
-                                  f"    received transaction : {tr}")  
-                self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.resultReg.val:08X}\n")
+            try:
+                if predicted_result == tr:
+                    self.passing_tr += 1
+                    self.logger.info(f"PASSED: {tr}")
+                    self.file.write(f"PASSED: {tr}\n")
+                else:
+                    self.logger.error(f"FAILED: \n" \
+                                    f"    expected transaction : {predicted_result}\n" \
+                                    f"    received transaction : {tr}")  
+                    self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.resultReg.val:08X}\n")
+            except ValueError as e:
+                if str(e) == "I/O operation on closed file.":
+                    self.file = open("instruction_tested.log", "a")
+                    self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
+                else: 
+                    self.logger.error(f"'{e}'")
+                    raise e
                   
     def report_phase(self):
         super().report_phase()

@@ -1,0 +1,40 @@
+from pyuvm import *
+import pyuvm
+from env.env import Env
+from cocotb.triggers import ClockCycles, Timer
+from tests.base_test import BaseTest
+
+from sequence.instr_testing_seq import AllInstructionTestingSeq, InstructionTestingSeq
+from sequence.riscv_instruction_i import ANDI
+
+
+@pyuvm.test()
+class AllInstructionTest(BaseTest):
+    def __init__(self, name, parent):
+        super().__init__(name, parent)
+
+    async def run_phase(self):
+        self.logger.debug("Start run_phase")
+        self.raise_objection()
+        cocotb.start_soon(super().run_phase())
+        seqr = ConfigDB().get(self, "", "SEQR")
+        seq = AllInstructionTestingSeq.create("seq")
+        await seq.start(seqr)
+        await ClockCycles(cocotb.top.clk, 4)  # to do last transaction
+        self.drop_objection()
+
+@pyuvm.test()
+class AndiInstructionTest(BaseTest):
+    def __init__(self, name, parent):
+        super().__init__(name, parent)
+
+    async def run_phase(self):
+        self.logger.debug("Start run_phase")
+        self.raise_objection()
+        cocotb.start_soon(super().run_phase())
+        seqr = ConfigDB().get(self, "", "SEQR")
+        seq = InstructionTestingSeq("seq", instr=ANDI)
+        # seq.instr = ANDI
+        await seq.start(seqr)
+        await ClockCycles(cocotb.top.clk, 4)  # to do last transaction
+        self.drop_objection()

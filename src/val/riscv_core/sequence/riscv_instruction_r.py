@@ -80,18 +80,36 @@ class R_typeRiscVInstruction(RiscVInstruction):
         return f"0x{self.instruction_value:08X} : {self.name} x{self.rd}, x{self.rs1}, x{self.rs2}"
 
 
+class ADD(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="ADD", opcode = 0b0110011, funct3 = 0b000, funct7 = 0b0000000)
+
+class SUB(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SUB", opcode = 0b0110011, funct3 = 0b000, funct7 = 0b0100000)
+
+class SLL(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SLL", opcode = 0b0110011, funct3 = 0b001, funct7 = 0b0000000)
+
+class SRL(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SRL", opcode = 0b0110011, funct3 = 0b101, funct7 = 0b0000000)
+
+class SRA(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SRA", opcode = 0b0110011, funct3 = 0b101, funct7 = 0b0100000)
+
 class AND(R_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="AND", opcode = 0b0110011, funct3 = 0b111, funct7 = 0b0000000)
-
-    # def __repr__(self) -> str:
-    #     return super().__repr__(name="AND")   #TODO Add a better __str__
     
 
 class OR(R_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="OR", opcode = 0b0110011, funct3 = 0b110, funct7 = 0b0000000)
+    
 
-    # def __repr__(self) -> str:
-    #     return f"{self.instruction_value:0x} : OR x{self.rd}, x{self.rs1}, x{self.rs2}"   #TODO Add a better __str__
- 
+class XOR(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="XOR", opcode = 0b0110011, funct3 = 0b100, funct7 = 0b0000000)

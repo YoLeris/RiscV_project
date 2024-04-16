@@ -12,3 +12,5 @@ class AluOps(enum.IntEnum):
     SLL = 5
     SRL = 6
     SRA = 7
+    SLT = 8
+    SLTU = 9

@@ -1,5 +1,5 @@
 
-typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA } OPCODE_ALU;
+typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU } OPCODE_ALU;
 
 module ALU #(
     parameter integer XLEN = 32,
@@ -42,6 +42,8 @@ always_comb begin
         end
         SRL: temp_output = word_in_a >> num_bit_to_shift;
         SRA: temp_output = word_in_a >>> num_bit_to_shift;
+        SLT: temp_output = $signed(word_in_a) < $signed(word_in_b) ? 32'd1 : 32'd0;
+        SLTU: temp_output = word_in_a < word_in_b ? 32'd1 : 32'd0;
         default: temp_output = 0;
     endcase
 end
