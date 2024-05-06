@@ -99,10 +99,13 @@ class Driver(uvm_driver):
             self.seq_item_port.item_done()    
 
 class Env(uvm_env):
+    def __init__(self, name, parent, nb_instruction_expected=0):
+        super().__init__(name, parent)
+        self.nb_instruction_expected = nb_instruction_expected
 
     def build_phase(self):
         self.mon = Monitor("mon", self)
-        self.scoreboard = Scoreboard("scoreboard", self)
+        self.scoreboard = Scoreboard("scoreboard", self, nb_instruction_expected=self.nb_instruction_expected)
         self.coverage = Coverage("coverage", self)
         self.driver = Driver("driver", self)
         self.seqr = uvm_sequencer("seqr", self)

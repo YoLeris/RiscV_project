@@ -81,8 +81,9 @@ def getAluOps(instr :RiscVInstruction):
 
 class Scoreboard(uvm_component):
 
-    def __init__(self, name, parent):
+    def __init__(self, name, parent, nb_instruction_expected):
         super().__init__(name, parent)
+        self.nb_instruction_expected = nb_instruction_expected
 
     def build_phase(self):
         self.tr_fifo = uvm_tlm_analysis_fifo("tr_fifo", self)
@@ -90,6 +91,7 @@ class Scoreboard(uvm_component):
         self.tr_export = self.tr_fifo.analysis_export
         self.logger.error = CallCounted(self.logger.error)  # Can use a simple counter instead
         self.passing_tr = 0
+        self.failing_tr = 0
         self.file = open("instruction_tested.log", "w")
         self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
 
@@ -117,26 +119,28 @@ class Scoreboard(uvm_component):
         while True:
             tr = await self.tr_get_port.get()
             predicted_result = self.prediction(tr)
-            try:
-                if predicted_result == tr:
-                    self.passing_tr += 1
-                    self.logger.info(f"PASSED: {tr}")
-                    self.file.write(f"PASSED: {tr}\n")
-                else:
-                    self.logger.error(f"FAILED: \n" \
-                                    f"    expected transaction : {predicted_result}\n" \
-                                    f"    received transaction : {tr}")  
-                    self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.resultReg.val:08X}\n")
-            except ValueError as e:
-                if str(e) == "I/O operation on closed file.":
-                    self.file = open("instruction_tested.log", "a")
-                    self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
-                else: 
-                    self.logger.error(f"'{e}'")
-                    raise e
+            # try:
+            if predicted_result == tr:
+                self.passing_tr += 1
+                self.logger.info(f"PASSED: {tr}")
+                self.file.write(f"PASSED: {tr}\n")
+            else:
+                self.logger.error(f"FAILED: \n" \
+                                f"    expected transaction : {predicted_result}\n" \
+                                f"    received transaction : {tr}")  
+                self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.resultReg.val:08X}\n")
+            # except ValueError as e:
+            #     if str(e) == "I/O operation on closed file.":
+            #         self.file = open("instruction_tested.log", "a")
+            #         self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
+            #     else: 
+            #         self.logger.error(f"'{e}'")
+            #         raise e
                   
     def report_phase(self):
         super().report_phase()
         self.logger.info(f"Passing transactions checked by the scoreboard : {self.passing_tr}")
         assert self.logger.error.counter == 0, f"Number of errors triggerred in scoreboard checkout : {self.logger.error.counter}"
         self.file.close()
+        if self.nb_instruction_expected > 0:
+            assert self.nb_instruction_expected == (self.passing_tr + self.logger.error.counter), f"Incorrect number of instructions received by the scoreboard : {self.passing_tr + self.logger.error.counter}. Expecting {self.nb_instruction_expected} instructions."
