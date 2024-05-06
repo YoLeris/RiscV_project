@@ -25,7 +25,7 @@ module riscv_core_wrapper #(
     input   logic                   i_bus_hready
 );
 
-    ahb_if #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) i_bus ();
+    ahb_if #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH), .SUBORDINATE_NB(1)) i_bus ();
 
     assign i_bus_haddr = i_bus.haddr;
     assign i_bus_hsize = i_bus.hsize;

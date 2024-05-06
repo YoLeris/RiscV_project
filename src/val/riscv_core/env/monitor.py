@@ -2,6 +2,7 @@ from pyuvm import *
 from .clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
+from env.enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
@@ -84,6 +85,7 @@ class Monitor(uvm_component):
         self.dut = cocotb.top
         self.reg :RegisterBackdoorAgent = None 
         self.clk :ClockAgent = None
+        self.__first_hready = True
         setInstrDict()
         # print(instrDict)
 
@@ -98,6 +100,9 @@ class Monitor(uvm_component):
         return super().connect_phase()
     
     async def sampleInstruction(self):
+        # if self.__first_hready:
+        #     self.__first_hready = False
+        #     return
         instrVal = self.dut.i_bus_hrdata.value
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
@@ -121,7 +126,12 @@ class Monitor(uvm_component):
     async def run_phase(self):
         while True:
             await self.clk.WaitInputSamplingTime()
-            if self.dut.i_bus_hready.value and (self.dut.i_bus_hresp.value == 0):
-                cocotb.start_soon(self.sampleInstruction())
+            hready = self.dut.i_bus_hready.value
+            # await self.clk.WaitOutputSamplingTime()
+            htrans = self.dut.i_bus_htrans
+            if hready == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
+                await self.clk.WaitInputSamplingTime()
+                if self.dut.i_bus_hready.value and (self.dut.i_bus_hresp.value == 0):
+                    cocotb.start_soon(self.sampleInstruction())
             
         

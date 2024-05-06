@@ -5,14 +5,11 @@ from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.monitor import Monitor
+from env.enum import HTRANS_TYPE
+from env.ahb_assertion import AhbAssertion
 import enum
-
-@enum.unique
-class HTRANS_TYPE(enum.IntEnum):
-    IDLE = 0
-    BUSY = 1
-    NONSEQUENTIAL = 2
-    SEQUENTIAL = 3
+import random
+import math
 
 
 #TODO Add a class working as an interface to make writing to signal more easy/portable
@@ -48,8 +45,8 @@ class Driver(uvm_driver):
         return super().connect_phase()
     
     async def WaitInstrReadReq(self):
-        htrans = 0
-        hwrite = 0
+        htrans = self.dut.i_bus_htrans.value
+        hwrite = self.dut.i_bus_hwrite.value
         self.logger.debug(f"Entering WaitInstrReadReq")
         while (HTRANS_TYPE.NONSEQUENTIAL != htrans) or (hwrite != 0):
             await self.clk.WaitOutputSamplingTime()
@@ -62,7 +59,7 @@ class Driver(uvm_driver):
         self.dut.new_pc_addr.value = 0
         self.dut.load_pc.value = 0
         await FallingEdge(self.dut.rst)
-        # await RisingEdge(self.dut.fetch_instr)
+        self.dut.i_bus_hready.value = 1
         while True:
             tr = await self.seq_item_port.get_next_item()
             self.logger.debug(f"Transaction received : {tr}")
@@ -76,7 +73,14 @@ class Driver(uvm_driver):
             assert hsize == 2
             # Wait for correct signals to send transaction
             await self.clk.WaitDrivingTime()
-            
+            if random.random() > 0.8:
+                self.dut.i_bus_hready.value = 0
+                clkCycleDelay = math.floor(random.normalvariate(0, 2))
+                clkCycleDelay = 1 + clkCycleDelay if clkCycleDelay > 0 else 1
+                self.logger.info(f"Adding {clkCycleDelay} clock cycle delay before sending the response")
+                for _ in range(clkCycleDelay):
+                    await self.clk.WaitDrivingTime()
+
             for r in tr.writeReg:
                 self.reg.write_reg(r.index, r.val)
 
@@ -110,6 +114,7 @@ class Env(uvm_env):
         self.driver.reg = self.reg_agent
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
+        self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
 
     def connect_phase(self):
         self.mon.ap.connect(self.scoreboard.tr_export)

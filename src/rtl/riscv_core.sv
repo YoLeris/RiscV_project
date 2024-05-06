@@ -14,7 +14,7 @@ module riscv_core #(
 );
 
 // Instruction fetch
-logic[XLEN-1:0] pc;     // TODO add the pc register in instruction fetch
+logic[XLEN-1:0] PC;     // TODO add the pc register in instruction fetch
 logic[XLEN-1:0] instr;
 logic change_pc;
 logic[XLEN-1:0] new_pc_value;
@@ -89,6 +89,7 @@ instructor_fetch instructor_fetch (
     .clk(clk),
     .rst(rst),
     .instruction(instr),
+    .PC(PC),
     // .instr_addr(instr_fetch_addr),
     // .fetch_instr(fetch_instr),
     // .instr_valid(instr_fetch_valid),
