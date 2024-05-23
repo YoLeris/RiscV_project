@@ -6,6 +6,7 @@ from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.monitor import Monitor
 from env.driver import Driver
 from env.ahb_assertion import AhbAssertion
+from env.assertion import Assertion
 import enum
 
 
@@ -46,6 +47,8 @@ class Env(uvm_env):
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
         self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
+        self.assertion = Assertion("assertion", self)
+
 
     def connect_phase(self):
         self.mon.ap.connect(self.scoreboard.tr_export)
