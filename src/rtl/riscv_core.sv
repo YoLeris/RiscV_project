@@ -6,8 +6,8 @@ module riscv_core #(
     input   logic               rst,
     input   logic[XLEN-1:0]     new_pc_addr,
     input   logic               load_pc,
-    ahb_if_subordinate.slave    i_bus
-    // ahb_if.master           d_bus
+    ahb_if_subordinate.slave    i_bus,
+    ahb_if_subordinate.slave    d_bus
 );
 
 // Instruction fetch
@@ -42,8 +42,14 @@ logic[XLEN-1:0]         bank_rd_reg1_word;
 logic[XLEN-1:0]         bank_rd_reg2_word;
 logic[XLEN-1:0]         bank_wr_reg_word;
 
+// Load Store Unit
+ahb_if_manager #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN)) d_bus_man ();
+
 // Instruction Multiplexor
 ahb_if_multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) i_bus_mult ();
+
+// Data Multiplexor 
+ahb_if_multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) d_bus_mult ();
 
 // Instruction Bus assignement
 assign i_bus_mult.hsel = 1'b1;
@@ -63,6 +69,25 @@ assign i_bus.hready = i_bus_mult.hready;
 assign i_bus_man.hrdata = i_bus_mult.hrdata;
 assign i_bus_man.hready = i_bus_mult.hready;
 assign i_bus_man.hresp = i_bus_mult.hresp;
+
+// Data Bus assignement
+assign d_bus_mult.hsel = 1'b1;
+assign d_bus_mult.hrdata_sub[0] = d_bus.hrdata;
+assign d_bus_mult.hresp_sub[0] = d_bus.hresp;
+assign d_bus_mult.hreadyout[0] = d_bus.hreadyout;
+assign d_bus_mult.htrans = d_bus_man.htrans;
+
+assign d_bus.haddr = d_bus_man.haddr;
+assign d_bus.hsize = d_bus_man.hsize;
+assign d_bus.hwdata = d_bus_man.hwdata;
+assign d_bus.hwstrb = d_bus_man.hwstrb;
+assign d_bus.htrans = d_bus_man.htrans;
+assign d_bus.hwrite = d_bus_man.hwrite;
+assign d_bus.hready = d_bus_mult.hready;
+
+assign d_bus_man.hrdata = d_bus_mult.hrdata;
+assign d_bus_man.hready = d_bus_mult.hready;
+assign d_bus_man.hresp = d_bus_mult.hresp;
 
 
 // Choose how to change the PC
@@ -167,6 +192,12 @@ Multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) instr_mu
     .clk(clk),
     .rst(rst),
     .bus(i_bus_mult)
+);
+
+Multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) data_multiplexor (
+    .clk(clk),
+    .rst(rst),
+    .bus(d_bus_mult)
 );
 
 endmodule

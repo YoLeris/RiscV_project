@@ -39,7 +39,7 @@ module riscv_core_wrapper #(
 );
 
     ahb_if_subordinate #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) i_bus ();
-    // ahb_if #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) d_bus ();
+    ahb_if_subordinate #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) d_bus ();
 
     assign i_bus_haddr = i_bus.haddr;
     assign i_bus_hsize = i_bus.hsize;
@@ -52,22 +52,24 @@ module riscv_core_wrapper #(
     assign i_bus.hresp = i_bus_hresp;
     assign i_bus.hreadyout = i_bus_hreadyout;
     
-    // assign d_bus_haddr = d_bus.haddr;
-    // assign d_bus_hsize = d_bus.hsize;
-    // assign d_bus_hwdata = d_bus.hwdata;
-    // assign d_bus_hwstrb = d_bus.hwstrb;
-    // assign d_bus_htrans = d_bus.htrans;
-    // assign d_bus_hwrite = d_bus.hwrite;
-    // assign d_bus.hrdata = d_bus_hrdata;
-    // assign d_bus.hresp = d_bus_hresp;
-    // assign d_bus.hready = d_bus_hready;
+    assign d_bus_haddr = d_bus.haddr;
+    assign d_bus_hsize = d_bus.hsize;
+    assign d_bus_hwdata = d_bus.hwdata;
+    assign d_bus_hwstrb = d_bus.hwstrb;
+    assign d_bus_htrans = d_bus.htrans;
+    assign d_bus_hwrite = d_bus.hwrite;
+    assign d_bus_hready = d_bus.hready;
+    assign d_bus.hrdata = d_bus_hrdata;
+    assign d_bus.hresp = d_bus_hresp;
+    assign d_bus.hreadyout = d_bus_hreadyout;
 
     riscv_core #(.XLEN(XLEN), .LOG2_XLEN(LOG2_XLEN)) rv_core (
         .clk(clk),
         .rst(rst),
         .new_pc_addr(new_pc_addr),
         .load_pc(load_pc),
-        .i_bus(i_bus)
+        .i_bus(i_bus),
+        .d_bus(d_bus)
     );
 
 endmodule
