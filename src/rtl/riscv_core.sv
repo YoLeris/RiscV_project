@@ -2,15 +2,12 @@ module riscv_core #(
     parameter integer XLEN = 32,
     parameter integer LOG2_XLEN = 5
 ) (
-    input   logic           clk,
-    input   logic           rst,
-    input   logic[XLEN-1:0] new_pc_addr,
-    input   logic           load_pc,
-    // output  logic[XLEN-1:0] instr_fetch_addr,
-    // output  logic           fetch_instr,
-    // input   logic[XLEN-1:0] instr_fetch_value,
-    // input   logic           instr_fetch_valid,
-    ahb_if.master           i_bus
+    input   logic               clk,
+    input   logic               rst,
+    input   logic[XLEN-1:0]     new_pc_addr,
+    input   logic               load_pc,
+    ahb_if_subordinate.slave    i_bus
+    // ahb_if.master           d_bus
 );
 
 // Instruction fetch
@@ -18,6 +15,7 @@ logic[XLEN-1:0] PC;     // TODO add the pc register in instruction fetch
 logic[XLEN-1:0] instr;
 logic change_pc;
 logic[XLEN-1:0] new_pc_value;
+ahb_if_manager #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN)) i_bus_man ();
 
 // Decoder  
 logic [LOG2_XLEN-1:0]   bank_rd_reg1_index;
@@ -43,6 +41,29 @@ logic[XLEN-1:0] word_in_b;
 logic[XLEN-1:0]         bank_rd_reg1_word;
 logic[XLEN-1:0]         bank_rd_reg2_word;
 logic[XLEN-1:0]         bank_wr_reg_word;
+
+// Instruction Multiplexor
+ahb_if_multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) i_bus_mult ();
+
+// Instruction Bus assignement
+assign i_bus_mult.hsel = 1'b1;
+assign i_bus_mult.hrdata_sub[0] = i_bus.hrdata;
+assign i_bus_mult.hresp_sub[0] = i_bus.hresp;
+assign i_bus_mult.hreadyout[0] = i_bus.hreadyout;
+assign i_bus_mult.htrans = i_bus_man.htrans;
+
+assign i_bus.haddr = i_bus_man.haddr;
+assign i_bus.hsize = i_bus_man.hsize;
+assign i_bus.hwdata = i_bus_man.hwdata;
+assign i_bus.hwstrb = i_bus_man.hwstrb;
+assign i_bus.htrans = i_bus_man.htrans;
+assign i_bus.hwrite = i_bus_man.hwrite;
+assign i_bus.hready = i_bus_mult.hready;
+
+assign i_bus_man.hrdata = i_bus_mult.hrdata;
+assign i_bus_man.hready = i_bus_mult.hready;
+assign i_bus_man.hresp = i_bus_mult.hresp;
+
 
 // Choose how to change the PC
 // always_comb begin
@@ -98,7 +119,7 @@ instructor_fetch instructor_fetch (
     .change_pc(instr_fetch_change_pc),
     .load_pc(load_pc),
     .load_pc_addr(new_pc_addr),
-    .i_bus(i_bus)
+    .i_bus(i_bus_man)
 );
 
 RiscV_integer_registers_state bank_register (
@@ -140,6 +161,12 @@ riscv_decoder decoder (
     .instr_fetch_change_pc(instr_fetch_change_pc),
     .instr_fetch_new_pc_value(instr_fetch_new_pc_value),
     .instr_fetch_halt_instr_fetch(instr_fetch_halt_instr_fetch)
+);
+
+Multiplexor #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN), .SUBORDINATE_NB(1)) instr_multiplexor (
+    .clk(clk),
+    .rst(rst),
+    .bus(i_bus_mult)
 );
 
 endmodule

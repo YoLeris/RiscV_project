@@ -52,6 +52,7 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         self.rv_instr :RiscVInstruction = instr
         self.__writeReg :list = None
         self.resultReg :Reg = None
+        self.addr :int = 0
     
     def randomize(self, use_queue=True):
         # self.rv_instr = random.choice(list(InstrName))
@@ -79,7 +80,7 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         return b
 
     def __str__(self):
-        s = f"{self.get_name()} : {self.rv_instr}"
+        s = f"{self.get_name()} : @{self.addr} {self.rv_instr}"
         for r in self.writeReg:
             s += f" {r.index} = 0x{r.val:08X}"
         s += f" {self.resultReg.index} = 0x{self.resultReg.val:08X}"

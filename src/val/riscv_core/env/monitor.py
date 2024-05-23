@@ -100,9 +100,11 @@ class Monitor(uvm_component):
         return super().connect_phase()
     
     async def sampleInstruction(self):
+        self.logger.debug("Starting function sampleInstruction")
+        addr = int(self.dut.i_bus_haddr.value)
         await self.clk.WaitInputSamplingTime()
         # TODO Make it possible to detect incorrect read (hresp == 1)
-        while self.dut.i_bus_hready.value == 0: # and (self.dut.i_bus_hresp.value == 0):
+        while self.dut.i_bus_hreadyout.value == 0: # and (self.dut.i_bus_hresp.value == 0):
             await self.clk.WaitInputSamplingTime()
         # if self.__first_hready:
         #     self.__first_hready = False
@@ -112,6 +114,7 @@ class Monitor(uvm_component):
         instr = instrClass()
         instr.instruction_value = instrVal
         tr = RiscVInstructionSeqItem("mon_tr", instr)
+        tr.addr = addr
         if hasattr(instr, "rs1"):
             val = self.reg.read_reg(instr.rs1)
             tr.writeReg = Reg(index=instr.rs1, value=val)
@@ -133,6 +136,7 @@ class Monitor(uvm_component):
             hready = self.dut.i_bus_hready.value
             # await self.clk.WaitOutputSamplingTime()
             htrans = self.dut.i_bus_htrans
+            self.logger.debug(f"hready = {hready} htrans = {htrans}")
             if hready == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
                 cocotb.start_soon(self.sampleInstruction())
             

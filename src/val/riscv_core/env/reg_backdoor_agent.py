@@ -16,7 +16,7 @@ class RegisterBackdoorAgent(uvm_component):
 
 
     def write_reg(self, reg_num, value):
-        self.logger.info(f"Writing to register {reg_num} value {value}")
+        self.logger.debug(f"Writing to register {reg_num} value {value}")
         # await self.clk_agent.WaitDrivingTime()
         self.dut.register_array[reg_num] = value
     

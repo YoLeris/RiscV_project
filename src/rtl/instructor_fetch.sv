@@ -1,5 +1,4 @@
 
-//TODO Add test to check that PC doesn't increase if instr_valid is low
 
 
 
@@ -8,17 +7,14 @@ module instructor_fetch #(
 ) (
     input   logic               clk,
     input   logic               rst,
-    // output  logic[XLEN-1:0]     instr_addr,
-    // output  logic               fetch_instr,
     output  logic[XLEN-1:0]     instruction,
     output  logic[XLEN-1:0]     PC,
     input   logic[XLEN-1:0]     load_pc_addr,
     input   logic               load_pc,
-    // input   logic               instr_valid,
     input   logic               halt_instr_fetch,
     input   logic[XLEN-1:0]     new_pc_value,
     input   logic               change_pc,
-    ahb_if.master               i_bus
+    ahb_if_manager.master       i_bus
 );
 
 logic[XLEN-1:0] actual_pc, initial_pc, next_pc;
