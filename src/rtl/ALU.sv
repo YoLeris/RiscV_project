@@ -3,7 +3,7 @@ typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU } OPCODE_ALU;
 
 module ALU #(
     parameter integer XLEN = 32,
-    parameter integer LOG2_XLEN = 5
+    parameter integer LOG2_XLEN = $clog2(XLEN)
 ) (
     input   logic           clk,
     input   logic           rst,

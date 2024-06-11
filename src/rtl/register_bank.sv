@@ -3,7 +3,7 @@ localparam NUM_REGISTER = 32;
 
 module RiscV_integer_registers_state #(
     parameter integer XLEN = 32,
-    parameter integer LOG2_XLEN = 5
+    parameter integer LOG2_XLEN = $clog2(XLEN)
 ) (
     input   logic                   clk,
     input   logic                   rst,

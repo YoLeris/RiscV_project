@@ -5,7 +5,7 @@ SIM ?= verilator
 PWD=$(shell pwd)
 EXTRA_ARGS += --trace-fst --trace-structs
 TEST?=
-MODULE = alu bank_register riscv_core 
+MODULE = alu bank_register riscv_core lsu
 # export VERILOG_SOURCES = $(PWD)/src/rtl/*
 
 ifeq ($(TEST), )
