@@ -42,13 +42,24 @@ class ClockAgent(uvm_component):
         self.clk_ratio = 0.5    #Time the clock spend high
         self.t_next_rising_edge = 0
         self.t_next_falling_edge = 0
-    
+
     async def run_phase(self):
+        # self.set_logging_level_hier(DEBUG)
         await cocotb.start(self.run_clock())
+        await cocotb.start(self.update_input_driving_time())
         self.clk_vif.rst = 1
         await self.WaitClockCycle(1)
         await Timer(3, units='ns')
         self.clk_vif.rst = 0
+    
+    async def update_input_driving_time(self):
+        await RisingEdge(self.clk_vif.getClockSignal())
+        t = self.period * self.input_driving_ratio
+        self.t_next_input_driving_time = get_sim_time(units="step") + get_sim_steps(t, units=self.units)
+        await Timer(t, units=self.units)
+        while True:
+            self.t_next_input_driving_time = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
+            await Timer(self.period, units=self.units)
 
 
     async def run_clock(self):
@@ -63,20 +74,31 @@ class ClockAgent(uvm_component):
             await Timer(upTime, units=self.units)
             self.clk_vif.clk = 0
             self.t_next_falling_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
-    
-    async def WaitClockCycle(self, cycle):
-        await RisingEdge(self.clk_vif.getClockSignal())
-        for _ in range(cycle):
-            await RisingEdge(self.clk_vif.getClockSignal())
-    
+        
     async def WaitOutputSamplingTime(self):
-        await Timer(self.t_next_rising_edge - get_sim_time(units="step") - 1, units="step")
-        self.logger.debug("Output Sampling time")
-
+        if self.t_next_rising_edge - self.t_previous_output_sampling_time < 2:
+            timeToWait = self.t_next_rising_edge - self.t_previous_output_sampling_time + 1
+            await Timer(timeToWait, units="step")
+        timeToWait = self.t_next_rising_edge - get_sim_time(units="step") - 1
+        await Timer(timeToWait, units="step")
+        self.t_previous_output_sampling_time = get_sim_time(units="step")
+        
     async def WaitInputSamplingTime(self):
-        await Timer(self.t_next_rising_edge - get_sim_time(units="step"), units="step")
-        self.logger.debug("Input Sampling time")
-
+        if self.t_next_rising_edge - self.t_previous_input_sampling_time < 2:
+            timeToWait = self.t_next_rising_edge - self.t_previous_input_sampling_time + 1
+            await Timer(timeToWait, units="step")
+        timeToWait = self.t_next_rising_edge - get_sim_time(units="step")
+        await Timer(timeToWait, units="step")
+        self.t_previous_input_sampling_time = get_sim_time(units="step")
+        
     async def WaitDrivingTime(self):
-        await Timer(self.t_next_falling_edge - get_sim_time(units="step"), units="step")
-        self.logger.debug("Input Driving time")
+        if self.t_previous_driving_time == 0:
+            await RisingEdge(self.clk_vif.getClockSignal())
+            self.t_previous_driving_time = get_sim_time(units="step")
+        if self.t_next_input_driving_time - self.t_previous_driving_time < 2:
+            timeToWait = self.t_next_input_driving_time - self.t_previous_driving_time + 1
+            await Timer(timeToWait, units="step")
+        timeToWait = self.t_next_input_driving_time - get_sim_time(units="step")
+        await Timer(timeToWait, units="step")
+        self.t_previous_driving_time = get_sim_time(units="step")
+        

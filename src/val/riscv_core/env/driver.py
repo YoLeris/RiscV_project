@@ -2,7 +2,9 @@ from pyuvm import *
 from env.enum import HTRANS_TYPE
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from env.clk_agent import ClockAgent
+from env.mem_agent import SimpleMemAgent
 from cocotb.triggers import RisingEdge, FallingEdge
+from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 import random
 import math
 
@@ -12,11 +14,14 @@ class Driver(uvm_driver):
         super().__init__(name, parent)
         self.dut = cocotb.top
         self.reg :RegisterBackdoorAgent = None 
+        self.mem :SimpleMemAgent = None
         self.clk :ClockAgent = None
 
     def connect_phase(self):
         if self.reg is None:
             raise TypeError(f"Register agent not send to {self.get_name()}")
+        if self.mem is None:
+            raise TypeError(f"Memory agent not send to {self.get_name()}")
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
         return super().connect_phase()
@@ -40,7 +45,7 @@ class Driver(uvm_driver):
         await FallingEdge(self.dut.rst)
         # self.dut.i_bus_hready.value = 1
         while True:
-            tr = await self.seq_item_port.get_next_item()
+            tr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
             self.logger.debug(f"Transaction received : {tr}")
 
             # Wait for read request from the RISC
@@ -60,8 +65,7 @@ class Driver(uvm_driver):
                 for _ in range(clkCycleDelay):
                     await self.clk.WaitDrivingTime()
 
-            for r in tr.writeReg:
-                self.reg.write_reg(r.index, r.val)
+            tr.instrTesting.setupSystemForInstruction(self.reg, self.mem)
 
             self.logger.debug(f"Sent instruction: {tr.rv_instr}")
             self.dut.i_bus_hresp.value = 0

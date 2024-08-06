@@ -7,6 +7,8 @@ from env.monitor import Monitor
 from env.driver import Driver
 from env.ahb_assertion import AhbAssertion
 from env.assertion import Assertion
+from env.mem_agent import SimpleMemAgent
+from env.ahb_agent import AHBAgent
 import enum
 
 
@@ -41,11 +43,14 @@ class Env(uvm_env):
         ConfigDB().set(None, "*", "SEQR", self.seqr)
         self.clk_agent = ClockAgent("clk_agent", self, 10)
         self.reg_agent = RegisterBackdoorAgent("reg_agent", self, cocotb.top.rv_core.bank_register)
+        self.simple_mem = SimpleMemAgent("simple_memory", self)
+        self.data_bus_agent = AHBAgent("data_bus_agent", self, "d_bus_")
         self.reg_agent.clk_agent = self.clk_agent
         self.driver.clk = self.clk_agent
         self.driver.reg = self.reg_agent
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
+        self.data_bus_agent.mem = self.simple_mem
         self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
         self.assertion = Assertion("assertion", self)
 

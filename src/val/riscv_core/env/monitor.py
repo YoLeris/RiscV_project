@@ -2,6 +2,7 @@ from pyuvm import *
 from .clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
+from env.mem_agent import SimpleMemAgent
 from env.enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
@@ -84,6 +85,7 @@ class Monitor(uvm_component):
         super().__init__(name, parent)
         self.dut = cocotb.top
         self.reg :RegisterBackdoorAgent = None 
+        self.mem :SimpleMemAgent = None
         self.clk :ClockAgent = None
         self.__first_hready = True
         setInstrDict()
@@ -95,6 +97,8 @@ class Monitor(uvm_component):
     def connect_phase(self):
         if self.reg is None:
             raise TypeError(f"Register agent not send to {self.get_name()}")
+        if self.mem is None:
+            raise TypeError(f"Memory agent not send to {self.get_name()}")
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
         return super().connect_phase()
@@ -113,19 +117,12 @@ class Monitor(uvm_component):
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
         instr.instruction_value = instrVal
-        tr = RiscVInstructionSeqItem("mon_tr", instr)
+        tr :RiscVInstructionSeqItem = RiscVInstructionSeqItem("mon_tr", instr)
         tr.addr = addr
-        if hasattr(instr, "rs1"):
-            val = self.reg.read_reg(instr.rs1)
-            tr.writeReg = Reg(index=instr.rs1, value=val)
-        if hasattr(instr, "rs2"):
-            val = self.reg.read_reg(instr.rs2)
-            tr.writeReg = Reg(index=instr.rs2, value=val)
+        tr.instrTesting.sampleInput(self.reg, self.mem)
         await self.clk.WaitClockCycle(2)
         await self.clk.WaitOutputSamplingTime()
-        if hasattr(instr, "rd"):
-            val = self.reg.read_reg(instr.rd)
-            tr.resultReg = Reg(index=instr.rd, value=val)
+        tr.instrTesting.sampleOutput()
 
         self.ap.write(tr)
         self.logger.info(f"Transaction sampled : {tr}")

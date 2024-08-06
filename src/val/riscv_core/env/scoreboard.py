@@ -19,32 +19,6 @@ class CallCounted:
         self.counter+=1
         return self.method(*args,**kwargs)
     
-
-# def alu_prediction(tr :AluSeqItem):
-#     shift_word = LogicArray(tr.word_a, Range(31, 'downto', 0))
-#     shift_value = tr.word_b & 31
-#     expected = LogicArray(0, Range(31, 'downto', 0))
-#     val = 0
-#     if tr.operation == AluOps.ADD:
-#         val = tr.word_a + tr.word_b
-#     if tr.operation == AluOps.SUB:
-#         val = tr.word_a - tr.word_b
-#     if tr.operation == AluOps.AND:
-#         val = tr.word_a & tr.word_b
-#     if tr.operation == AluOps.OR:
-#         val = tr.word_a | tr.word_b
-#     if tr.operation == AluOps.XOR:
-#         val = tr.word_a ^ tr.word_b
-#     expected = LogicArray(val, Range(32, 'downto', 0))
-#     if tr.operation == AluOps.SLL:
-#         expected[31:shift_value] = shift_word[31-shift_value:0]
-#     if tr.operation == AluOps.SRL:
-#         expected[31-shift_value:0] = shift_word[31:shift_value]
-#     if tr.operation == AluOps.SRA:
-#         expected[31-shift_value:0] = shift_word[31:shift_value]
-#         for i in range(31, shift_value):
-#             expected[i] = shift_word[31]
-#     return int(expected[31:0].integer)
 def getAluOps(instr :RiscVInstruction):
     match instr.name:
         case "ADD":
@@ -102,16 +76,16 @@ class Scoreboard(uvm_component):
         # self.logger.info(tr)
         results :RiscVInstructionSeqItem = tr.clone()
         #TODO Change for instruction other than R type
-        word_a = int(results.writeReg[0].val)
+        word_a = int(results.instrTesting.writeReg[0].val)
         if isinstance(results.rv_instr, R_typeRiscVInstruction):
-            word_b = int(results.writeReg[1].val)
+            word_b = int(results.instrTesting.writeReg[1].val)
         if isinstance(results.rv_instr,I_typeRiscVInstruction):
             if (results.rv_instr.imm & 0x800) == 0x800:     #Immediate are always sign extended
                 word_b = results.rv_instr.imm | 0xfffff000
             else:
                 word_b = results.rv_instr.imm
         temp_tr :AluSeqItem = AluSeqItem("temp_tr", word_a, word_b, getAluOps(results.rv_instr))
-        results.resultReg.val = alu_prediction(temp_tr)
+        results.instrTesting.resultReg.val = alu_prediction(temp_tr)
         return results
     
     async def run_phase(self):
