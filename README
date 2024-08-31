@@ -1,0 +1,25 @@
+Small RISC V processor
+
+1. Installation
+
+Need verilator with version > 5 installed.
+Need python version > 3.6
+Need GNU Make > 3
+Need Linux (windows subsystem linux is enough)
+
+To setup the environment, run the following command :
+source create_venv.sh
+
+After that only sourcing the virtual environment is needed :
+source venv/bin/activate
+
+2. Running simulation
+
+From the top of the repo run the following command to start the compilation of the model and the simulation :
+make riscv_core
+
+The following target are available :
+ - alu
+ - lsu 
+ - bank_register
+ - riscv_core
