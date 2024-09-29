@@ -1,10 +1,9 @@
 import random
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting
 
 class I_typeRiscVInstruction(RiscVInstruction):
-    def __init__(self, opcode: int, funct3 :int, name :str, instrSetup : SetupRISCVInstructionTesting = SetupALUInstructionTesting):
-        super().__init__(opcode, name, instrSetup)
+    def __init__(self, opcode: int, funct3 :int, name :str):
+        super().__init__(opcode, name)
         if funct3 < 0 or funct3 & (~7):
             raise ValueError(f"Incorrect value for the funct3 : {funct3}")
         self.__funct3 = funct3
