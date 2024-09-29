@@ -1,42 +1,10 @@
 from abc import ABC, abstractmethod
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from env.mem_agent import SimpleMemAgent
 import random
 
-
-class Reg:
-    def __init__(self, index, value) -> None:
-        self.__index = 0
-        self.__val = 0
-        self.index = index
-        self.val = value
-    
-    def __eq__(self, other) -> bool:
-        return (self.index == other.index) and (self.val == other.val)
-
-    @property
-    def index(self):
-        return self.__index
-    
-    @index.setter
-    def index(self, i):
-        if i < 32 and i >= 0:
-            self.__index = i
-        else:
-            self.__index = 0
-
-    @property
-    def val(self):
-        return self.__val
-    
-    @val.setter
-    def val(self, i :int):
-        if i < 2**32 and i >= 0:
-            self.__val = i
-        else:
-            self.__val = i & (2**32 - 1)
+from env.Reg import Reg
 
 
 class SetupRISCVInstructionTesting(ABC):
@@ -80,16 +48,16 @@ class SetupALUInstructionTesting(SetupRISCVInstructionTesting):
         self.resultReg :Reg = None
 
 
-    def randomize(self):
-        self.writeReg = Reg(index=self.rv_instr.rs1, value=random.getrandbits(32))
+    def randomize(self, unusable_register_fifo, fifo_size):
+        self.writeReg = Reg(index=self.instrType.rs1, value=random.getrandbits(32))
         try:
-            self.writeReg = Reg(index=self.rv_instr.rs2, value=random.getrandbits(32))
+            self.writeReg = Reg(index=self.instrType.rs2, value=random.getrandbits(32))
         except AttributeError as e:
             pass
-        self.resultReg = Reg(index=self.rv_instr.rd, value=0xdeadbeef)
-        RiscVInstructionSeqItem.unusable_register_fifo.append(self.rv_instr.rd)
-        if len(RiscVInstructionSeqItem.unusable_register_fifo) > RiscVInstructionSeqItem.fifo_size:
-            RiscVInstructionSeqItem.unusable_register_fifo.pop(0)
+        self.resultReg = Reg(index=self.instrType.rd, value=0xdeadbeef)
+        unusable_register_fifo.append(self.instrType.rd)
+        if len(unusable_register_fifo) > fifo_size:
+            unusable_register_fifo.pop(0)
 
     def clone(self):
         new :SetupALUInstructionTesting = SetupALUInstructionTesting(self.instrType)
@@ -104,22 +72,22 @@ class SetupALUInstructionTesting(SetupRISCVInstructionTesting):
 
     def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
         if hasattr(self.instrType, "rs1"):
-            val = self.reg.read_reg(self.instrType.rs1)
+            val = reg.read_reg(self.instrType.rs1)
             self.writeReg = Reg(index=self.instrType.rs1, value=val)
         if hasattr(self.instrType, "rs2"):
-            val = self.reg.read_reg(self.instrType.rs2)
+            val = reg.read_reg(self.instrType.rs2)
             self.writeReg = Reg(index=self.instrType.rs2, value=val)
     
     def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
         if hasattr(self.instrType, "rd"):
-            val = self.reg.read_reg(self.instrType.rd)
+            val = reg.read_reg(self.instrType.rd)
             self.resultReg = Reg(index=self.instrType.rd, value=val)
         
     
     def __eq__(self, other) -> bool:
         b = self.resultReg == other.resultReg
-        if len(self.writeReg) == other.writeReg:
-            for i in range(self.writeReg):
+        if len(self.writeReg) == len(other.writeReg):
+            for i in range(len(self.writeReg)):
                 b = b and (self.writeReg[i] == other.writeReg[i])
         else:
             b = False

@@ -5,7 +5,23 @@ from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
 from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI
 
 
-available_riscv_instr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI)
+available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI)
+
+setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
+                     SUB : SetupALUInstructionTesting, 
+                     SLL : SetupALUInstructionTesting,
+                     SRL : SetupALUInstructionTesting, 
+                     SRA : SetupALUInstructionTesting, 
+                     AND : SetupALUInstructionTesting, 
+                     OR : SetupALUInstructionTesting, 
+                     XOR : SetupALUInstructionTesting, 
+                     ADDI : SetupALUInstructionTesting, 
+                     XORI : SetupALUInstructionTesting, 
+                     ORI : SetupALUInstructionTesting, 
+                     ANDI : SetupALUInstructionTesting, 
+                     SLLI : SetupALUInstructionTesting, 
+                     SRLI : SetupALUInstructionTesting, 
+                     SRAI : SetupALUInstructionTesting}
 
 
 
@@ -17,12 +33,12 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         super().__init__(name)
         self.rv_instr :RiscVInstruction = instr
         self.addr :int = 0
-        self.instrTesting :SetupRISCVInstructionTesting = self.rv_instr.instrTesting()
+        self.instrTesting :SetupRISCVInstructionTesting = setupRVinstr_dict[type(instr)](instr)
     
     def randomize(self, use_queue=True):
         # self.rv_instr = random.choice(list(InstrName))
         self.rv_instr.randomize(rd_reg_to_avoid=RiscVInstructionSeqItem.unusable_register_fifo if use_queue else None)
-        self.instrTesting.randomize()
+        self.instrTesting.randomize(RiscVInstructionSeqItem.unusable_register_fifo, RiscVInstructionSeqItem.fifo_size)
 
     
     def __repr__(self) -> str:
@@ -30,7 +46,7 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         return s
     
     def __eq__(self, other):
-        b = (other.rv_instr == self.rv_instr) and self.instrTesting == other.instrTesting
+        b = (other.rv_instr == self.rv_instr) and (self.instrTesting == other.instrTesting)
         return b
 
     def __str__(self):
@@ -42,5 +58,6 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         new :RiscVInstructionSeqItem= RiscVInstructionSeqItem(self.get_name(), self.rv_instr)
         new.copy(self)
         new.instrTesting = self.instrTesting.clone()
+        new.addr = self.addr
         return new
     

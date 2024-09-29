@@ -7,8 +7,8 @@ from env.enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instruction_seq_item import available_riscv_instr
-from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem, Reg
+from sequence.riscv_instruction_seq_item import available_RVinstr
+from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 
 
 
@@ -23,7 +23,7 @@ instrDict = {"funct": getOpcode}
 
 
 def setInstrDict():
-    for instr in available_riscv_instr:
+    for instr in available_RVinstr:
         print(instr)
         i = instr()
         if isinstance(i,R_typeRiscVInstruction):
@@ -122,7 +122,7 @@ class Monitor(uvm_component):
         tr.instrTesting.sampleInput(self.reg, self.mem)
         await self.clk.WaitClockCycle(2)
         await self.clk.WaitOutputSamplingTime()
-        tr.instrTesting.sampleOutput()
+        tr.instrTesting.sampleOutput(self.reg, self.mem)
 
         self.ap.write(tr)
         self.logger.info(f"Transaction sampled : {tr}")

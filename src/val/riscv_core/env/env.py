@@ -48,9 +48,12 @@ class Env(uvm_env):
         self.reg_agent.clk_agent = self.clk_agent
         self.driver.clk = self.clk_agent
         self.driver.reg = self.reg_agent
+        self.driver.mem = self.simple_mem
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
+        self.mon.mem = self.simple_mem
         self.data_bus_agent.mem = self.simple_mem
+        self.data_bus_agent.clk = self.clk_agent
         self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
         self.assertion = Assertion("assertion", self)
 

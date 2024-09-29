@@ -102,7 +102,7 @@ class Scoreboard(uvm_component):
                 self.logger.error(f"FAILED: \n" \
                                 f"    expected transaction : {predicted_result}\n" \
                                 f"    received transaction : {tr}")  
-                self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.resultReg.val:08X}\n")
+                self.file.write(f"FAILED: {tr}\tIncorrect output register : 0x{predicted_result.instrTesting.resultReg.val:08X}\n")
             # except ValueError as e:
             #     if str(e) == "I/O operation on closed file.":
             #         self.file = open("instruction_tested.log", "a")

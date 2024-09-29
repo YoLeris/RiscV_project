@@ -6,7 +6,7 @@ from tests.base_test import BaseTest
 
 from sequence.instr_testing_seq import AllInstructionTestingSeq, InstructionTestingSeq
 from sequence.riscv_instruction_i import ANDI
-from sequence.riscv_instruction_seq_item import available_riscv_instr
+from sequence.riscv_instruction_seq_item import available_RVinstr
 
 
 @pyuvm.test()
@@ -16,7 +16,7 @@ class AllInstructionTest(BaseTest):
         self.nb_instr_per_type = 100
 
     def build_phase(self):
-        self.env = Env("env", self, nb_instruction_expected=len(available_riscv_instr) * self.nb_instr_per_type)
+        self.env = Env("env", self, nb_instruction_expected=len(available_RVinstr) * self.nb_instr_per_type)
 
     async def run_phase(self):
         self.logger.debug("Start run_phase")
