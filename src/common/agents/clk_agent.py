@@ -40,8 +40,13 @@ class ClockAgent(uvm_component):
         self.units = units
         self.clk_vif :ClockInterface = ClockInterface()
         self.clk_ratio = 0.5    #Time the clock spend high
-        self.t_next_rising_edge = 0
-        self.t_next_falling_edge = 0
+        self.input_driving_ratio = 0.2 # ratio when input are driven
+        self.t_next_rising_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
+        self.t_next_falling_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units) * 1.5
+        self.t_next_input_driving_time = self.t_next_rising_edge + get_sim_steps(self.period * self.input_driving_ratio, units=self.units)
+        self.t_previous_input_sampling_time = 0
+        self.t_previous_output_sampling_time = 0
+        self.t_previous_driving_time = 0
 
     async def run_phase(self):
         # self.set_logging_level_hier(DEBUG)
@@ -69,17 +74,28 @@ class ClockAgent(uvm_component):
         upTime = self.clk_ratio * self.period
         while True:
             await Timer(downTime, units=self.units)
+            self.logger.debug(f"Clock Rising edge : {get_sim_time(units='step')}")
             self.clk_vif.clk = 1
             self.t_next_rising_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
             await Timer(upTime, units=self.units)
             self.clk_vif.clk = 0
             self.t_next_falling_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
+            
+    async def WaitClockCycle(self, cycle):
+        await RisingEdge(self.clk_vif.getClockSignal())
+        for _ in range(cycle):
+            await RisingEdge(self.clk_vif.getClockSignal())
         
     async def WaitOutputSamplingTime(self):
+        # await RisingEdge(self.clk_vif.getClockSignal())
+        self.logger.debug(f"WaitOutputSamplingTime ({get_sim_time(units='step')}): next rising edge = {self.t_next_rising_edge}, previous output sampling time = {self.t_previous_output_sampling_time}")
         if self.t_next_rising_edge - self.t_previous_output_sampling_time < 2:
             timeToWait = self.t_next_rising_edge - self.t_previous_output_sampling_time + 1
             await Timer(timeToWait, units="step")
         timeToWait = self.t_next_rising_edge - get_sim_time(units="step") - 1
+        if timeToWait < 0 and self.t_next_rising_edge == get_sim_time(units="step"):
+            timeToWait += get_sim_steps(self.period, units=self.units) - 1
+        self.logger.debug(f"WaitOutputSamplingTime ({get_sim_time(units='step')}): time to wait = {timeToWait}")
         await Timer(timeToWait, units="step")
         self.t_previous_output_sampling_time = get_sim_time(units="step")
         
@@ -102,3 +118,5 @@ class ClockAgent(uvm_component):
         await Timer(timeToWait, units="step")
         self.t_previous_driving_time = get_sim_time(units="step")
         
+    async def RisingEdge(self):
+        await RisingEdge(self.clk_vif.getClockSignal())

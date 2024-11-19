@@ -36,36 +36,35 @@ class Scoreboard(uvm_component):
         self.logger.info(f"{tr}")
         results :SeqItem = tr.clone()
         self.logger.info(f"{results}")
-        self.logger.info(f"tb_addr type : {type(results.tb_addr)}\t~3 type : {type(~3)}")
-        results.bus_addr = results.tb_addr & (~(3))
+        results.bus.haddr = results.tb_addr & (~(3))
         if results.operation == LSUOps.LW:
-            results.tb_data = results.bus_data
+            results.tb_data = results.bus.hrdata
         elif results.operation == LSUOps.LHU or (results.operation == LSUOps.LH):
-            data = results.bus_data
+            data = results.bus.hrdata
             if results.tb_addr & 0x2 == 0x2:
-                data = results.bus_data >> 16
+                data = results.bus.hrdata >> 16
             results.tb_data = data & 0xffff
             if results.operation == LSUOps.LH:
                 if data & 0x8000 == 0x8000:
                     results.tb_data |= 0xffff0000
         elif results.operation == LSUOps.LBU or (results.operation == LSUOps.LB):
             shift = results.tb_addr & 0x3
-            data = results.bus_data >> (shift * 8)
+            data = results.bus.hrdata >> (shift * 8)
             results.tb_data = data & 0xff
             if results.operation == LSUOps.LB:
                 if data & 0x80 == 0x80:
                     results.tb_data |= 0xffffff00
         elif results.operation == LSUOps.SW:
-            results.bus_data = results.tb_data
-            results.bus_strb = 0xf
+            results.bus.hwdata = results.tb_data
+            results.bus.hwstrb = 0xf
         elif results.operation == LSUOps.SH:
             shift = results.tb_addr & 0x2
-            results.bus_data = (results.tb_data & 0xffff) << (shift * 8)
-            results.bus_strb = 0x3 << shift
+            results.bus.hwdata = (results.tb_data & 0xffff) << (shift * 8)
+            results.bus.hwstrb = 0x3 << shift
         elif results.operation == LSUOps.SB:
             shift = results.tb_addr & 0x3
-            results.bus_data = (results.tb_data & 0xff) << (shift * 8)
-            results.bus_strb = 0x1 << shift
+            results.bus.hwdata = (results.tb_data & 0xff) << (shift * 8)
+            results.bus.hwstrb = 0x1 << shift
             
 
         return results

@@ -1,9 +1,11 @@
 from pyuvm import *
-from env.clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge, Timer
 from cocotb.utils import get_sim_steps
 from sequence.seq_item import SeqItem
 from env.ops import HTRANS_TYPE
+from common.agents.ahb_manager_agent import AHBTransfer
+from common.agents.master_slave_bus import SlaveInterface
 
 import random
 import math
@@ -16,30 +18,14 @@ class Driver(uvm_driver):
         self.dut = cocotb.top
         self.clk :ClockAgent = None
         self.trans_in_progress = 0
+        self.slave_port :SlaveInterface = None
 
     def connect_phase(self):
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
+        if self.slave_port is None:
+            raise TypeError(f"Slave Interface not send to {self.get_name()}")
         return super().connect_phase()
-    
-    def set_hready(self, start_transaction):
-        if start_transaction:
-            if self.trans_in_progress == 1:
-                self.dut.d_bus_hready.value = 1
-        else:
-            self.dut.d_bus_hready.value = 1
-
-    async def reset_hready(self):
-        await RisingEdge(self.clk.clk_vif.getClockSignal())
-        await Timer(self.clk.period * self.clk.input_driving_ratio * 0.5, units=self.clk.units)
-        self.dut.d_bus_hready.value = 0
-
-    async def reset_start_transaction(self):
-        await RisingEdge(self.clk.clk_vif.getClockSignal())
-        await Timer(self.clk.period * self.clk.input_driving_ratio * 0.5, units=self.clk.units)
-        self.dut.start_transaction.value = 0
-        self.dut.d_bus_hready.value = 0
-
     
     async def drive_bus_signal(self, command :SeqItem):
         self.logger.info("Start driving bus signals")
@@ -52,7 +38,6 @@ class Driver(uvm_driver):
         elif htrans == HTRANS_TYPE.NONSEQUENTIAL:
             #TODO Add delay
             if random.random() > 0.8:
-                # self.dut.d_bus_hready.value = 0
                 clkCycleDelay = math.floor(random.normalvariate(0, 2))
                 clkCycleDelay = 1 + clkCycleDelay if clkCycleDelay > 0 else 1
                 self.logger.info(f"Adding {clkCycleDelay} clock cycle delay before sending the response")
@@ -62,16 +47,10 @@ class Driver(uvm_driver):
                 self.dut.d_bus_hrdata.value = command.tb_data
             self.dut.d_bus_hresp.value = 0 
             self.set_hready(False)
-
-
-    
+            
     async def drive_lsu_seq(self):
-        if self.trans_in_progress >= 2:
-            return
         command :SeqItem = await self.seq_item_port.get_next_item()
         self.logger.debug(f"Sent command: {command}")
-        self.trans_in_progress += 1
-        self.set_hready(True)
         self.dut.address.value = command.tb_addr
         self.dut.bytes_copied.value = command.bytes
         self.dut.write_op.value = command.write_op
@@ -79,18 +58,16 @@ class Driver(uvm_driver):
         self.dut.write_data.value = command.tb_data if command.write_op else random.getrandbits(32)
         self.dut.start_transaction.value = 1
         self.seq_item_port.item_done()
-        transaction_started = False
-        while not transaction_started:
-            await self.clk.WaitOutputSamplingTime()
-            # transaction_started = self.trans_in_progress == 1 or int(self.dut.load_store_done.value) == 1
-            transaction_started = int(self.dut.d_bus_hready.value) == 1
-        # await RisingEdge(self.clk.clk_vif.getClockSignal())
-        cocotb.start_soon(self.reset_start_transaction())
-        await self.drive_bus_signal(command)
-        self.trans_in_progress -= 1
-        await self.reset_hready()
-
-
+        tr :AHBTransfer = None
+        tr = await self.slave_port.get()
+        tr.hrdata = 0
+        tr.hresp = 0
+        if tr.htrans == HTRANS_TYPE.NONSEQUENTIAL:
+            if tr.hwrite == 0:
+                tr.hrdata = command.tb_data
+        # start transaction goes low so that no more bus transfer are started.
+        self.dut.start_transaction.value = 0
+        await self.slave_port.put(tr)
 
     async def run_phase(self):
         await FallingEdge(self.dut.rst)
