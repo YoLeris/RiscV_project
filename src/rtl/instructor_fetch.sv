@@ -21,6 +21,7 @@ logic[XLEN-1:0] actual_pc, initial_pc, next_pc;
 logic[XLEN-1:0] prev_instr;
 logic new_fetch_instr;
 logic end_of_reset_ff1, end_of_reset_ff2, end_of_reset = '0;
+logic second_fetch;
 
 // assign i_bus.hsize = 3'b010;
 
@@ -37,6 +38,7 @@ always_ff @( posedge clk, rst ) begin
         end_of_reset <= '1;
         end_of_reset_ff1 <= '1;
         end_of_reset_ff2 <= '1;
+        second_fetch <= '1;
     end
     else begin
         // fetch_instr <= end_of_reset ? '0 : new_fetch_instr;
@@ -49,6 +51,7 @@ always_ff @( posedge clk, rst ) begin
             i_bus.haddr <=end_of_reset ? actual_pc : next_pc;
         end
         PC <= actual_pc;
+        second_fetch <= end_of_reset;
         end_of_reset <= end_of_reset_ff1;
         end_of_reset_ff1 <= end_of_reset_ff2;
         end_of_reset_ff2 <= '0;
@@ -73,7 +76,7 @@ always_comb begin
     if (!halt_instr_fetch) begin
         new_fetch_instr = 1'b1;
         // If valid data transfer received
-        if (i_bus.hready) begin     // TODO use hresp
+        if (i_bus.hready | second_fetch) begin     // TODO use hresp
             actual_pc = next_pc;
             next_pc = next_pc + 4;
         end

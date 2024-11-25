@@ -19,11 +19,11 @@ class AHBTransfer:
     hresp: bool = None
 
     def __str__(self) -> str:
-        s = f"{'Write' if self.hwrite else 'Read'} of {2**self.hsize}B @ 0x{self.haddr:08X}. " 
-        s += f"Value : 0x{f'{self.hwdata:08X}' if self.hwrite else f'{self.hrdata:08X}'}."
+        s = f"{'Write' if self.hwrite else 'Read'} of {2**self.hsize}B @ 0x{self.haddr:08X}. Type : {self.htrans} " 
         if self.hwrite:
-            s += f"hrstrb : {self.hwstrb:02X}."
-        s += f" Type : {self.htrans}"
+            s += f"Value : 0x{self.hwdata:08X} hrstrb : {self.hwstrb:02X}."
+        else:
+            s += f"Value : 0x{self.hrdata:08X}'" if not self.hrdata is None else ""
         return s
     
 
@@ -48,13 +48,16 @@ class AHBManagerAgent(uvm_component):
         return super().connect_phase()
     
     def end_of_elaboration_phase(self):
-        self.set_logging_level_hier(DEBUG)
+        self.set_logging_level_hier(INFO)
 
     async def run_phase(self):
+        self.logger.debug(f"Start run_phase")
+        self.logger.debug(f"bus name : {self.__busName}")
         cocotb.start_soon(self.monitor_bus())
         await FallingEdge(self.dut.rst)
         await self.clk.WaitDrivingTime()
         self.hready = 1
+        self.logger.debug(f"HREADY signal after initial setup : {self.hready}")
         while True:
             await self.clk.WaitOutputSamplingTime()
             # New transaction send by the manager and previous transaction is done
@@ -67,12 +70,16 @@ class AHBManagerAgent(uvm_component):
     
         
     async def handleAHBTransfer(self):
+        self.logger.debug(f"Start handling a new AHB transaction")
         tr = AHBTransfer(self.haddr, self.hsize, self.hwdata, self.hwstrb, self.htrans, self.hwrite)
         await self.clk.RisingEdge()
         self.logger.debug("Drive hready to 0 after rising edge of the clock to make sure the next transaction is not started")
         self.hready = 0
+        self.logger.info(f"Send transaction to the slave model : {tr}")
         await self.master_port.put(tr)
         tr :AHBTransfer = await self.master_port.get()
+        self.logger.info(f"Receive response transaction from the slave model : {tr}")
+        #TODO handle delay
         await self.clk.WaitDrivingTime()
         self.logger.debug("Drive ahb response for the data phase")
         self.hready = 1

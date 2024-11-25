@@ -29,3 +29,6 @@ class Reg:
             self.__val = i
         else:
             self.__val = i & (2**32 - 1)
+    
+    def __str__(self) -> str:
+        return f"x{self.index} = 0x{self.val:08X}"

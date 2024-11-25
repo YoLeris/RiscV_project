@@ -28,7 +28,7 @@ always_comb begin
     bus.hresp = '0;
     temp_sel = bus.hsel;
 
-    if (transfer_in_progress) begin
+    // if (transfer_in_progress) begin
         if (|bus.hsel) begin
             for (int i = 0; i < SUBORDINATE_NB; i++) begin
                 if (bus.hsel[i] == 1'b1) begin
@@ -46,12 +46,12 @@ always_comb begin
                 end
             end
         end
-    end
-    else begin
-        bus.hready = '1;
-    end
-    transfer_in_progress_nxt = ((bus.htrans == NONSEQ) && (!transfer_in_progress || (transfer_in_progress && bus.hready))) 
-                             || (transfer_in_progress && !bus.hready);
+    // end
+    // else begin
+    //     bus.hready = '1;
+    // end
+    // transfer_in_progress_nxt = ((bus.htrans == NONSEQ) && (!transfer_in_progress || (transfer_in_progress && bus.hready))) 
+    //                          || (transfer_in_progress && !bus.hready);
 end
 
 

@@ -1,11 +1,11 @@
 from pyuvm import *
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting
+from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting
 from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
-from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI
+from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW
 
 
-available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI)
+available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW)
 
 setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SUB : SetupALUInstructionTesting, 
@@ -21,7 +21,8 @@ setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      ANDI : SetupALUInstructionTesting, 
                      SLLI : SetupALUInstructionTesting, 
                      SRLI : SetupALUInstructionTesting, 
-                     SRAI : SetupALUInstructionTesting}
+                     SRAI : SetupALUInstructionTesting,
+                     LW : SetupLoadInstructionTesting}
 
 
 
@@ -50,8 +51,7 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         return b
 
     def __str__(self):
-        s = f"{self.get_name()} : @{self.addr} {self.rv_instr}"
-        s += f"{self.instrTesting}"
+        s = f"{self.get_name()} : @{self.addr} {self.rv_instr} {self.instrTesting}"
         return s
     
     def clone(self):

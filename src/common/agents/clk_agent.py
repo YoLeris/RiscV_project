@@ -49,7 +49,7 @@ class ClockAgent(uvm_component):
         self.t_previous_driving_time = 0
 
     async def run_phase(self):
-        # self.set_logging_level_hier(DEBUG)
+        self.set_logging_level_hier(INFO)
         await cocotb.start(self.run_clock())
         await cocotb.start(self.update_input_driving_time())
         self.clk_vif.rst = 1

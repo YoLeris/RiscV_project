@@ -1,10 +1,12 @@
 from pyuvm import *
-from env.enum import HTRANS_TYPE
+from common.enum.ahb_enum import HTRANS_TYPE
 from env.reg_backdoor_agent import RegisterBackdoorAgent
-from env.clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 from env.mem_agent import SimpleMemAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
+from common.agents.ahb_manager_agent import AHBTransfer
+from common.agents.master_slave_bus import SlaveInterface
 import random
 import math
 
@@ -16,6 +18,7 @@ class Driver(uvm_driver):
         self.reg :RegisterBackdoorAgent = None 
         self.mem :SimpleMemAgent = None
         self.clk :ClockAgent = None
+        self.slave_port :SlaveInterface = None
 
     def connect_phase(self):
         if self.reg is None:
@@ -24,6 +27,8 @@ class Driver(uvm_driver):
             raise TypeError(f"Memory agent not send to {self.get_name()}")
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
+        if self.slave_port is None:
+            raise TypeError(f"Slave Interface not send to {self.get_name()}")
         return super().connect_phase()
     
     async def WaitInstrReadReq(self):
@@ -31,7 +36,9 @@ class Driver(uvm_driver):
         hwrite = self.dut.i_bus_hwrite.value
         hready = self.dut.i_bus_hready.value
         self.logger.debug(f"Entering WaitInstrReadReq")
-        while (HTRANS_TYPE.NONSEQUENTIAL != htrans) or (hwrite != 0) or (hready == 0):
+        # Does not take care of hready signal as ahb protocol is not clear how this signal should be driven at the start
+        # Find a better way for this
+        while (HTRANS_TYPE.NONSEQUENTIAL != htrans) or (hwrite != 0):# or (hready == 0):
             await self.clk.WaitOutputSamplingTime()
             htrans = self.dut.i_bus_htrans.value
             hwrite = self.dut.i_bus_hwrite.value
@@ -43,10 +50,11 @@ class Driver(uvm_driver):
         self.dut.new_pc_addr.value = 0
         self.dut.load_pc.value = 0
         await FallingEdge(self.dut.rst)
+        cocotb.start_soon(self.handle_dbus())
         # self.dut.i_bus_hready.value = 1
         while True:
             tr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
-            self.logger.debug(f"Transaction received : {tr}")
+            self.logger.info(f"Transaction received : {tr}")
 
             # Wait for read request from the RISC
             await self.WaitInstrReadReq()
@@ -61,7 +69,7 @@ class Driver(uvm_driver):
                 self.dut.i_bus_hreadyout.value = 0
                 clkCycleDelay = math.floor(random.normalvariate(0, 2))
                 clkCycleDelay = 1 + clkCycleDelay if clkCycleDelay > 0 else 1
-                self.logger.info(f"Adding {clkCycleDelay} clock cycle delay before sending the response")
+                self.logger.debug(f"Adding {clkCycleDelay} clock cycle delay before sending the response")
                 for _ in range(clkCycleDelay):
                     await self.clk.WaitDrivingTime()
 
@@ -79,4 +87,24 @@ class Driver(uvm_driver):
             self.dut.i_bus_hreadyout.value = 0
             # self.dut.instr_fetch_valid.value = 0
 
-            self.seq_item_port.item_done()    
+            self.seq_item_port.item_done()
+
+    async def handle_dbus(self):
+        while True:
+            tr :AHBTransfer = None
+            tr = await self.slave_port.get()
+            try:
+                if tr.hwrite:
+                    self.mem.WriteMemWord(tr.haddr, tr.hwdata, tr.hwstrb)
+                else:
+                    tr.hrdata = self.mem.ReadMemWord(tr.haddr)
+            except:
+                tr.hresp = 1
+                tr.hrdata = random.getrandbits(32)
+            else:
+                tr.hresp = 0
+            await self.slave_port.put(tr)
+            
+            
+            
+

@@ -1,14 +1,14 @@
 from pyuvm import *
 from env.scoreboard import Scoreboard
-from env.clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 from env.reg_backdoor_agent import RegisterBackdoorAgent
-from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 from env.monitor import Monitor
 from env.driver import Driver
 from env.ahb_assertion import AhbAssertion
 from env.assertion import Assertion
 from env.mem_agent import SimpleMemAgent
-from env.ahb_agent import AHBAgent
+from common.agents.ahb_manager_agent import AHBManagerAgent
+from common.agents.master_slave_bus import MasterSlaveBus
 import enum
 
 
@@ -44,16 +44,18 @@ class Env(uvm_env):
         self.clk_agent = ClockAgent("clk_agent", self, 10)
         self.reg_agent = RegisterBackdoorAgent("reg_agent", self, cocotb.top.rv_core.bank_register)
         self.simple_mem = SimpleMemAgent("simple_memory", self)
-        self.data_bus_agent = AHBAgent("data_bus_agent", self, "d_bus_")
+        self.ahb_agent = AHBManagerAgent('ahb_agent', self, 'd_bus_')
+        self.ahb2driver_bus = MasterSlaveBus()
         self.reg_agent.clk_agent = self.clk_agent
         self.driver.clk = self.clk_agent
         self.driver.reg = self.reg_agent
         self.driver.mem = self.simple_mem
+        self.driver.slave_port = self.ahb2driver_bus.slave
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
         self.mon.mem = self.simple_mem
-        self.data_bus_agent.mem = self.simple_mem
-        self.data_bus_agent.clk = self.clk_agent
+        self.ahb_agent.clk = self.clk_agent
+        self.ahb_agent.master_port = self.ahb2driver_bus.master
         self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
         self.assertion = Assertion("assertion", self)
 

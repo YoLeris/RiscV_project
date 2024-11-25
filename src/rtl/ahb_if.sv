@@ -143,8 +143,8 @@ interface ahb_if_multiplexor #(
     // Decoder signals
     logic[SUBORDINATE_NB-1:0] hsel;
 
-    // Manager signals
-    HTRANS_TYPE htrans;
+    // // Manager signals
+    // HTRANS_TYPE htrans;
 
     modport master (
         output  hready,
@@ -153,8 +153,8 @@ interface ahb_if_multiplexor #(
         input   hrdata_sub,
         input   hreadyout,
         input   hresp_sub,
-        input   hsel,
-        input   htrans
+        input   hsel
+        // input   htrans
     );
 
     modport slave (
@@ -162,7 +162,7 @@ interface ahb_if_multiplexor #(
         output  hreadyout,
         output  hresp_sub,
         output  hsel,
-        output  htrans,
+        // output  htrans,
         input   hready,
         input   hrdata,
         input   hresp

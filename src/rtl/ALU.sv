@@ -1,5 +1,5 @@
 
-typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU } OPCODE_ALU;
+typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU, NOP} OPCODE_ALU;
 
 module ALU #(
     parameter integer XLEN = 32,

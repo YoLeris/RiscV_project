@@ -1,9 +1,9 @@
 from pyuvm import *
-from .clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from env.mem_agent import SimpleMemAgent
-from env.enum import HTRANS_TYPE
+from common.enum.ahb_enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
@@ -106,10 +106,10 @@ class Monitor(uvm_component):
     async def sampleInstruction(self):
         self.logger.debug("Starting function sampleInstruction")
         addr = int(self.dut.i_bus_haddr.value)
-        await self.clk.WaitInputSamplingTime()
-        # TODO Make it possible to detect incorrect read (hresp == 1)
-        while self.dut.i_bus_hreadyout.value == 0: # and (self.dut.i_bus_hresp.value == 0):
-            await self.clk.WaitInputSamplingTime()
+        # await self.clk.WaitInputSamplingTime()
+        # # TODO Make it possible to detect incorrect read (hresp == 1)
+        # while self.dut.i_bus_hreadyout.value == 0: # and (self.dut.i_bus_hresp.value == 0):
+        #     await self.clk.WaitInputSamplingTime()
         # if self.__first_hready:
         #     self.__first_hready = False
         #     return
@@ -130,11 +130,11 @@ class Monitor(uvm_component):
     async def run_phase(self):
         while True:
             await self.clk.WaitInputSamplingTime()
-            hready = self.dut.i_bus_hready.value
+            hreadyout = self.dut.i_bus_hreadyout.value
             # await self.clk.WaitOutputSamplingTime()
             htrans = self.dut.i_bus_htrans
-            self.logger.debug(f"hready = {hready} htrans = {htrans}")
-            if hready == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
+            self.logger.debug(f"hreadyout = {hreadyout} htrans = {htrans}")
+            if hreadyout == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
                 cocotb.start_soon(self.sampleInstruction())
             
         

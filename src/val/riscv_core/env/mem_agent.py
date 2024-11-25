@@ -14,7 +14,7 @@ class SimpleMemAgent(uvm_component):
         self.__incorrectStrb = 0
         self.__validStrb = [0xf, 0x3, 0xc, 0x1, 0x2, 0x4, 0x8]
 
-    def WriteMemWord(self, addr, val, strb):
+    def WriteMemWord(self, addr :int, val, strb):
         if addr & 0x3:
             self.logger.error(f"Address not aligned on 4 Bytes boundaries : {addr:X}")
             self.__unalignedAdr += 1
@@ -38,11 +38,16 @@ class SimpleMemAgent(uvm_component):
         mask = 0
         for i in range(4):
             if strb & (1 << i):
-                mask |= 0xf << (i * 4)
-        self.__mem[addr] = (val & mask) | (self.__mem[addr] & ~mask)
+                mask |= 0xff << (i * 8)
+        try:
+            initMemVal = self.__mem[addr]
+        except KeyError as e:
+            initMemVal = 0
+        self.logger.debug(f"Strobe mask generated : 0x{mask:08X}")
+        self.__mem[addr] = (val & mask) | (initMemVal & ~mask)
         self.logger.debug(f"Write : @0x{addr:08X} = 0x{(val & mask):08X}")
 
-    def ReadMemWord(self, addr) -> int:
+    def ReadMemWord(self, addr :int) -> int:
         if addr & 0x3:
             self.logger.error(f"Address not aligned on 4 Bytes boundaries : {addr:X}")
             self.__unalignedAdr += 1
