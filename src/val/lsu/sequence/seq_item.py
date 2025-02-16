@@ -28,10 +28,10 @@ class SeqItem(uvm_sequence_item):
         self.write_op = 1 if self.operation & 8 else 0
         self.sign_extension = 0 if self.operation & 16 else 1
         self.tb_addr = random.getrandbits(32)
-        if self.bytes == 2:
-            self.tb_addr &= (~(3))
-        if self.bytes == 1:
-            self.tb_addr &= (~(1))
+        # if self.bytes == 2:
+        self.tb_addr &= (~(3))
+        # if self.bytes == 1:
+        #     self.tb_addr &= (~(1))
         self.tb_data = random.getrandbits(32)
     
     def __repr__(self) -> str:

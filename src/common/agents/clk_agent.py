@@ -78,6 +78,7 @@ class ClockAgent(uvm_component):
             self.clk_vif.clk = 1
             self.t_next_rising_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
             await Timer(upTime, units=self.units)
+            self.logger.debug(f"Clock Falling edge : {get_sim_time(units='step')}")
             self.clk_vif.clk = 0
             self.t_next_falling_edge = get_sim_time(units="step") + get_sim_steps(self.period, units=self.units)
             

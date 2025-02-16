@@ -36,9 +36,9 @@ module riscv_decoder #(
     output  logic[$clog2(XLEN/8)-1:0]   lsu_bytes_copied,
     output  logic                       lsu_write_op,
     output  logic                       lsu_sign_extension,
-    output  logic[XLEN-1:0]             lsu_write_data,
     output  logic                       lsu_start_transaction,
-    output  logic                       mux_lsu_use_addr_adder
+    output  logic                       mux_lsu_use_addr_adder,
+    output  logic                       mux_lsu_write_data
 );
 
 RISCV_INSTR_TYPE instr_type;
@@ -58,7 +58,7 @@ logic[ADDR_WIDTH-1:0]       lsu_address_nxt,            lsu_address_ff;
 logic[$clog2(XLEN/8)-1:0]   lsu_bytes_copied_nxt,       lsu_bytes_copied_ff;
 logic                       lsu_write_op_nxt,           lsu_write_op_ff;
 logic                       lsu_sign_extension_nxt,     lsu_sign_extension_ff;
-logic[XLEN-1:0]             lsu_write_data_nxt,         lsu_write_data_ff;
+logic                       mux_lsu_write_data_nxt,     mux_lsu_write_data_ff;
 logic                       lsu_start_transaction_nxt,  lsu_start_transaction_ff;
 logic                       mux_lsu_use_addr_adder_nxt, mux_lsu_use_addr_adder_ff;
 
@@ -77,7 +77,7 @@ assign lsu_address            = lsu_address_ff;
 assign lsu_bytes_copied       = lsu_bytes_copied_ff;
 assign lsu_write_op           = lsu_write_op_ff;
 assign lsu_sign_extension     = lsu_sign_extension_ff;
-assign lsu_write_data         = lsu_write_data_ff;
+assign mux_lsu_write_data     = mux_lsu_write_data_ff;
 assign lsu_start_transaction  = lsu_start_transaction_ff;
 assign mux_lsu_use_addr_adder = mux_lsu_use_addr_adder_ff;
 
@@ -107,7 +107,7 @@ always_ff @( posedge clk, rst ) begin
         lsu_bytes_copied_ff         <= 0;
         lsu_write_op_ff             <= 0;
         lsu_sign_extension_ff       <= 0;
-        lsu_write_data_ff           <= 0;
+        mux_lsu_write_data_ff       <= 0;
         lsu_start_transaction_ff    <= 0;
         mux_lsu_use_addr_adder_ff   <= 0;
     end
@@ -134,7 +134,7 @@ always_ff @( posedge clk, rst ) begin
         lsu_bytes_copied_ff      <= lsu_bytes_copied_nxt;
         lsu_write_op_ff          <= lsu_write_op_nxt;
         lsu_sign_extension_ff    <= lsu_sign_extension_nxt;
-        lsu_write_data_ff        <= lsu_write_data_nxt;
+        mux_lsu_write_data_ff    <= mux_lsu_write_data_nxt;
         lsu_start_transaction_ff <= lsu_start_transaction_nxt;
         mux_lsu_use_addr_adder_ff<= mux_lsu_use_addr_adder_nxt;
     end
@@ -152,6 +152,7 @@ always_comb begin : instr_type_decode
         7'b0110011: instr_type = R;
         7'b0010011: instr_type = (instruction[13:12] == 2'b01) ? I_SHIFT : I; 
         7'b0000011: instr_type = I; // Load instruction
+        7'b0100011: instr_type = S; // Store instruction
         default: instr_type = NONE; 
     endcase
 end
@@ -185,6 +186,12 @@ always_comb begin : instr_param_decode
             shamt = instruction[24:20];
             funct7 = instruction[31:25];
         end
+        S: begin
+            funct3 = instruction[14:12];
+            rs1 = instruction[19:15];
+            rs2 = instruction[24:20];
+            imm = {5'b0, instruction[31:25]} << 5 | {7'b0, instruction[11:7]};            
+        end
     endcase
 end
 
@@ -209,7 +216,7 @@ always_comb begin : instr_decode
     lsu_bytes_copied_nxt      = '0;
     lsu_write_op_nxt          = '0;
     lsu_sign_extension_nxt    = '0;
-    lsu_write_data_nxt        = '0;
+    mux_lsu_write_data_nxt        = '0;
     lsu_start_transaction_nxt = '0;
     mux_lsu_use_addr_adder_nxt= '0;
 
@@ -263,14 +270,44 @@ always_comb begin : instr_decode
             alu_word_in_b_temp[4:0] = shamt;
         end
         {7'b0000011, 3'b010, 7'd0}: begin   // LW
-            lsu_write_data_nxt = '0;
+            lsu_write_op_nxt = '0;
             lsu_sign_extension_nxt = '1;
             lsu_start_transaction_nxt = '1;
             lsu_bytes_copied_nxt = 2'b10;
         end
+        {7'b0000011, 3'b101, 7'd0}: begin   // LHU
+            lsu_write_op_nxt = '0;
+            lsu_sign_extension_nxt = '0;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b01;
+        end
+        {7'b0000011, 3'b100, 7'd0}: begin   // LBU
+            lsu_write_op_nxt = '0;
+            lsu_sign_extension_nxt = '0;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b00;
+        end
         default: begin
             error_instruction_decoding = '1;
         end 
+        {7'b0100011, 3'b010, 7'd0}: begin   // SW
+            lsu_write_op_nxt = '1;
+            lsu_sign_extension_nxt = '1;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b10;
+        end
+        {7'b0100011, 3'b101, 7'd0}: begin   // SH
+            lsu_write_op_nxt = '1;
+            lsu_sign_extension_nxt = '1;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b01;
+        end
+        {7'b0100011, 3'b100, 7'd0}: begin   // SB
+            lsu_write_op_nxt = '1;
+            lsu_sign_extension_nxt = '1;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b00;
+        end
     endcase
 
     if (!error_instruction_decoding) begin
@@ -287,8 +324,15 @@ always_comb begin : instr_decode
         if (lsu_start_transaction_nxt) begin
             lsu_address_nxt = {{20{imm[11]}}, imm};
             mux_lsu_use_addr_adder_nxt = '1;
-            mux_bank_wr_reg_word_nxt = 2'd2;
-            bank_wr_reg_index_nxt = rd;
+            if (lsu_write_op_nxt) begin
+                bank_rd_reg2_index = rs2; 
+                bank_wr_en_nxt = '0;
+                mux_lsu_write_data_nxt = '1;
+            end
+            else begin
+                mux_bank_wr_reg_word_nxt = 2'd2;
+                bank_wr_reg_index_nxt = rd;                
+            end
         end
     end
 end

@@ -1,8 +1,8 @@
 from pyuvm import *
 from cocotb.triggers import RisingEdge, FallingEdge
-from env.enum import HTRANS_TYPE
+from common.enum.ahb_enum import HTRANS_TYPE
 from env.mem_agent import SimpleMemAgent
-from env.clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 
 
 class AHBAgent(uvm_component):
@@ -23,40 +23,40 @@ class AHBAgent(uvm_component):
     
     @property
     def haddr(self):
-        return self.dut.__getattr__(self.__busName + "haddr").value
+        return int(self.dut.__getattr__(self.__busName + "haddr").value)
     @property
     def hsize(self):
-        return self.dut.__getattr__(self.__busName + "hsize").value
+        return int(self.dut.__getattr__(self.__busName + "hsize").value)
     @property
     def hwdata(self):
-        return self.dut.__getattr__(self.__busName + "hwdata").value
+        return int(self.dut.__getattr__(self.__busName + "hwdata").value)
     @property
     def hwstrb(self):
-        return self.dut.__getattr__(self.__busName + "hwstrb").value
+        return int(self.dut.__getattr__(self.__busName + "hwstrb").value)
     @property
     def htrans(self):
-        return self.dut.__getattr__(self.__busName + "htrans").value
+        return int(self.dut.__getattr__(self.__busName + "htrans").value)
     @property
     def hwrite(self):
-        return self.dut.__getattr__(self.__busName + "hwrite").value
+        return int(self.dut.__getattr__(self.__busName + "hwrite").value)
     @property
     def hready(self):
-        return self.dut.__getattr__(self.__busName + "hready").value
+        return int(self.dut.__getattr__(self.__busName + "hready").value)
     @property
     def hrdata(self):
-        return self.dut.__getattr__(self.__busName + "hrdata").value
+        return int(self.dut.__getattr__(self.__busName + "hrdata").value)
     @hrdata.setter
     def hrdata(self, val):
         self.dut.__getattr__(self.__busName + "hrdata").value = val
     @property
     def hresp(self):
-        return self.dut.__getattr__(self.__busName + "hresp").value
+        return int(self.dut.__getattr__(self.__busName + "hresp").value)
     @hresp.setter
     def hresp(self, val):
         self.dut.__getattr__(self.__busName + "hresp").value = val
     @property
     def hreadyout(self):
-        return self.dut.__getattr__(self.__busName + "hreadyout").value
+        return int(self.dut.__getattr__(self.__busName + "hreadyout").value)
     @hreadyout.setter
     def hreadyout(self, val):
         self.dut.__getattr__(self.__busName + "hreadyout").value = val
@@ -88,15 +88,14 @@ class AHBAgent(uvm_component):
     async def run_phase(self):
         while True:
             await self.clk.WaitOutputSamplingTime()
-            if self.hready:
-                if self.htrans == HTRANS_TYPE.NONSEQUENTIAL:
-                    if self.hwrite:
-                        cocotb.start_soon(self.handleWriteAccess())
-                    else:
-                        cocotb.start_soon(self.handleReadAccess())
-                elif self.htrans != HTRANS_TYPE.IDLE:
-                    self.logger.error(f"AHB Transaction {self.htrans} not handle")
-                    self.__unhandleAHBTrans += 1
+            if self.htrans == HTRANS_TYPE.NONSEQUENTIAL:
+                if self.hwrite:
+                    cocotb.start_soon(self.handleWriteAccess())
+                else:
+                    cocotb.start_soon(self.handleReadAccess())
+            elif self.htrans != HTRANS_TYPE.IDLE:
+                self.logger.error(f"AHB Transaction {self.htrans} not handle")
+                self.__unhandleAHBTrans += 1
 
 
     def report_phase(self):

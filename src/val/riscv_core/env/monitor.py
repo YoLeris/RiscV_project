@@ -6,6 +6,7 @@ from env.mem_agent import SimpleMemAgent
 from common.enum.ahb_enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
+from sequence.riscv_instruction_s import S_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
 from sequence.riscv_instruction_seq_item import available_RVinstr
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
@@ -52,7 +53,7 @@ def setInstrDict():
                 print(instrDict)
                 print(instr)
                 raise e
-        elif isinstance(i, I_typeRiscVInstruction):
+        elif isinstance(i, I_typeRiscVInstruction) or isinstance(i, S_typeRiscVInstruction):
             try:
                 instrDict[i.opcode][i.funct3] = instr
             except KeyError:
@@ -117,6 +118,7 @@ class Monitor(uvm_component):
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
         instr.instruction_value = instrVal
+        self.logger.info(f"Instruction detected : {instr}")
         tr :RiscVInstructionSeqItem = RiscVInstructionSeqItem("mon_tr", instr)
         tr.addr = addr
         tr.instrTesting.sampleInput(self.reg, self.mem)

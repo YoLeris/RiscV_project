@@ -1,11 +1,12 @@
 from pyuvm import *
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting
+from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting
 from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
-from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW
+from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU
+from sequence.riscv_instruction_s import SW, SH, SB
 
 
-available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW)
+available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU, SW, SH, SB)
 
 setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SUB : SetupALUInstructionTesting, 
@@ -22,7 +23,12 @@ setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SLLI : SetupALUInstructionTesting, 
                      SRLI : SetupALUInstructionTesting, 
                      SRAI : SetupALUInstructionTesting,
-                     LW : SetupLoadInstructionTesting}
+                     LW : SetupLoadInstructionTesting,
+                     LHU : SetupLoadInstructionTesting,
+                     LBU : SetupLoadInstructionTesting,
+                     SW : SetupStoreInstructionTesting,
+                     SH : SetupStoreInstructionTesting,
+                     SB : SetupStoreInstructionTesting}
 
 
 

@@ -11,7 +11,7 @@ from sequence.riscv_instruction_seq_item import available_RVinstr
 @pyuvm.test()
 class AllInstructionTest(BaseTest):
     def __init__(self, name, parent):
-        super().__init__(name, parent)
+        super().__init__(f"{name}_all", parent)
         self.nb_instr_per_type = 100
 
     def build_phase(self):
@@ -28,10 +28,13 @@ class AllInstructionTest(BaseTest):
         await ClockCycles(cocotb.top.clk, 4)  # to do last transaction
         self.drop_objection()
 
+    def end_of_elaboration_phase(self):
+        self.set_logging_level_hier(INFO)
+
 @pyuvm.test()
 class LastInstructionTest(BaseTest):
     def __init__(self, name, parent):
-        super().__init__(name, parent)
+        super().__init__(f"{name}_last", parent)
         self.nb_instr_per_type = 100
 
     def build_phase(self):

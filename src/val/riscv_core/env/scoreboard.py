@@ -25,7 +25,7 @@ class Scoreboard(uvm_component):
         self.logger.error = CallCounted(self.logger.error)  # Can use a simple counter instead
         self.passing_tr = 0
         self.failing_tr = 0
-        self.file = open("instruction_tested.log", "w")
+        self.file = open(f"instruction_tested_{uvm_root().uvm_test_top.__class__.__name__}.log", "w")
         self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
         self.write_started = []
 
@@ -43,7 +43,6 @@ class Scoreboard(uvm_component):
         while True:
             tr = await self.tr_get_port.get()
             predicted_result = self.prediction(tr)
-            # try:
             if predicted_result == tr:
                 self.passing_tr += 1
                 self.logger.info(f"PASSED: {tr}")
@@ -53,14 +52,6 @@ class Scoreboard(uvm_component):
                                 f"    expected transaction : {predicted_result}\n" \
                                 f"    received transaction : {tr}")  
                 self.file.write(f"FAILED: {tr}\tIncorrect output : {predicted_result.instrTesting.incorrectOutput}\n")
-            #     await Timer(1, units='ns')
-            # except ValueError as e:
-            #     if str(e) == "I/O operation on closed file.":
-            #         self.file = open("instruction_tested.log", "a")
-            #         self.file.write(f"Test {uvm_root().uvm_test_top.get_name()}\n")
-            #     else: 
-            #         self.logger.error(f"'{e}'")
-            #         raise e
                   
     def report_phase(self):
         super().report_phase()

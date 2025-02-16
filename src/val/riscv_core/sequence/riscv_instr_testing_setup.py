@@ -4,6 +4,7 @@ from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction
 from env.reg_backdoor_agent import RegisterBackdoorAgent
 from env.mem_agent import SimpleMemAgent
+from env.constants import RISCV_LENGTH, SYSTEM_MEM_ADDR, MEM_ADDR_SIZE
 import random
 
 from env.Reg import Reg
@@ -185,11 +186,15 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
 
     def __init__(self, instrType: RiscVInstruction) -> None:
         super().__init__(instrType)
+        if self.instrType.opcode != 0b0000011:
+            raise ValueError(f"Instruction opcode ({self.instrType.opcode:07b}) is not compatible with load instruction")
         self.addr :int = None
         self.addrReg :Reg = None
         self.wordReg :Reg = None
         self.wordMem :int = None
         self.addrImm :int = None
+        global SYSTEM_MEM_ADDR
+        self.memAddrType : MEM_ADDR_SIZE = SYSTEM_MEM_ADDR
     
     #TODO add a secure way to change address
 
@@ -200,14 +205,11 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
         # Setup word in Memory that will be written to the register
         self.wordMem = random.getrandbits(32)
         # Setup address to write to in the memory 
-        self.addr = random.getrandbits(32) & ~0x3   #TODO Modify to allow unaligned address
+        self.addr = random.getrandbits(32) & self.sysAlignmentMask   #TODO Modify to allow unaligned address
         self.addrImm = self.instrType.imm
         addrImm = self.addrImm
         if addrImm & (1 << 11):
-            # temp = addrImm - 1
-            # temp = ~temp
-            # print(f"temp : {temp} (0x{temp:03X})")
-            addrImm = (~((1<<12) - 1)) | self.addrImm #-(self.addrImm & ((1 << 11) - 1)) #- (~(self.addrImm - 1))
+            addrImm = (~((1<<12) - 1)) | self.addrImm 
         self.addrReg = Reg(index=self.instrType.rs1, value=(self.addr - addrImm) & ((1 << 32) - 1))
         print(f"Immediate : 0x{self.addrImm:03X} = {addrImm} / Register : 0x{self.addrReg.val:08X} / Address : 0x{self.addr:08X}")
         unusable_register_fifo.append(self.instrType.rd)
@@ -248,13 +250,136 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
     
     def predictOutput(self):
         self.wordReg.index = self.instrType.rd
-        match(self.instrType.name):
-            case 'LW':
-                self.wordReg.val = self.wordMem
+        self.wordReg.val = self.wordMem & self.strobe
+        # match(self.instrType.name):
+        #     case 'LW':
+        #         self.wordReg.val = self.wordMem & self.strobe
+        #     case 'LHU':
+        #         self.wordReg.val = self.wordMem & (self. << )    #TODO improve with upper half word access
+        #     case 'LBU':
+        #         self.wordReg.val = self.wordMem & 0xff    #TODO improve with other bytes access
         
     @property
     def incorrectOutput(self):
         return f"{self.wordReg}"
+    
+    @property
+    def instrNumBytes(self):
+        return self.instrType.funct3 & 3
+
+    @property
+    def addrAlignmentMask(self):
+        # return ~3   # TODO modify for alignment check
+        byteAlignment = self.instrNumBytes
+        return ~(2**byteAlignment-1)
+    
+    @property
+    def sysAlignmentMask(self):
+        # return ~3   # TODO modify for alignment check
+        byteAlignment = 3 if self.memAddrType == MEM_ADDR_SIZE.SYS64B else 2
+        return ~(2**byteAlignment-1)
+    
+    @property
+    def strobe(self):
+        return 2**(8*(2**self.instrNumBytes)) - 1
+    
+    @property
+    def byteOffset(self):
+        return self.addr & self.instrNumBytes
+    
+
+    def __eq__(self, other) -> bool:
+        b = (self.addr == other.addr) and (self.addrReg == other.addrReg) and (self.addrImm == other.addrImm) and (self.wordMem == other.wordMem) and (self.wordReg == other.wordReg)
+        return b
+    
+    def __str__(self) -> str:
+        s = f"@0x{self.addr:08X} ({self.addrReg} + {self.addrImm:03X}) mem word = 0x{self.wordMem:08X} reg word {self.wordReg}"
+        return s
+
+
+
+class SetupStoreInstructionTesting(SetupRISCVInstructionTesting):
+
+    def __init__(self, instrType: RiscVInstruction) -> None:
+        super().__init__(instrType)
+        if self.instrType.opcode != 0b0100011:
+            raise ValueError(f"Instruction opcode ({self.instrType.opcode:07b}) is not compatible with store instruction")
+        self.addr :int = None
+        self.addrReg :Reg = None
+        self.wordReg :Reg = None
+        self.wordMem :int = None
+        self.addrImm :int = None
+        global SYSTEM_MEM_ADDR
+        self.memAddrType : MEM_ADDR_SIZE = SYSTEM_MEM_ADDR
+    
+    #TODO add a secure way to change address
+
+
+    def randomize(self, unusable_register_fifo, fifo_size):
+        # Setup word in rd (output) register
+        self.wordReg = Reg(index=self.instrType.rs2, value=random.getrandbits(32))
+        # Setup word in Memory that will be written to the register
+        self.wordMem = 0xdeadbeef
+        # Setup address to write to in the memory 
+        self.addr = random.getrandbits(32) & self.sysAlignmentMask   #TODO Modify to allow unaligned address
+        self.addrImm = self.instrType.imm
+        addrImm = self.addrImm
+        if addrImm & (1 << 11):
+            addrImm = (~((1<<12) - 1)) | self.addrImm 
+        self.addrReg = Reg(index=self.instrType.rs1, value=(self.addr - addrImm) & ((1 << 32) - 1))
+        unusable_register_fifo.append(self.instrType.rs2)
+        if len(unusable_register_fifo) > fifo_size:
+            unusable_register_fifo.pop(0)
+
+    def clone(self):
+        new :SetupStoreInstructionTesting = SetupStoreInstructionTesting(self.instrType)
+        new.addr = self.addr 
+        new.addrImm = self.addrImm
+        new.wordMem = self.wordMem
+        new.addrReg = Reg(index=self.addrReg.index, value=self.addrReg.val)
+        new.wordReg = Reg(index=self.wordReg.index, value=self.wordReg.val)
+        return new
+    
+    def setupSystemForInstruction(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        # Writing full word, prediction take care of correct guess
+        mem.WriteMemWord(self.addr, self.wordMem, 0xf)
+        reg.write_reg(self.addrReg.index, self.addrReg.val)
+        reg.write_reg(self.wordReg.index, self.wordReg.val)
+
+    def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        val = reg.read_reg(self.instrType.rs1)
+        self.addrReg = Reg(index=self.instrType.rs1, value=val)
+        self.addrImm = self.instrType.imm
+        addrImm = self.addrImm
+        if addrImm & (1 << 11):
+            addrImm = (~((1<<12) - 1)) | self.addrImm
+        self.addr = (self.addrReg.val + addrImm) & ((1 << 32) - 1)
+        self.wordReg = Reg(index=self.instrType.rs2, value=reg.read_reg(self.instrType.rs2)) 
+        print(f"Type of wordReg {type(self.wordReg)}")
+    
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
+        self.wordMem = mem.ReadMemWord(self.addr)
+    
+    def predictOutput(self):
+        self.wordMem = self.wordReg.val & self.strobe | self.wordMem & ~self.strobe
+        
+    @property
+    def incorrectOutput(self):
+        return f"{self.wordReg}"
+    
+    @property
+    def instrNumBytes(self):
+        return self.instrType.funct3 & 3
+    
+    @property
+    def sysAlignmentMask(self):
+        # return ~3   # TODO modify for alignment check
+        byteAlignment = 3 if self.memAddrType == MEM_ADDR_SIZE.SYS64B else 2
+        return ~(2**byteAlignment-1)
+    
+    @property
+    def strobe(self):
+        return 2**(8*(2**self.instrNumBytes)) - 1
     
 
     def __eq__(self, other) -> bool:

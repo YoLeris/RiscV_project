@@ -51,6 +51,7 @@ logic[$clog2(XLEN/8)-1:0]   lsu_bytes_copied;
 logic                       lsu_write_op;
 logic                       lsu_sign_extension;
 logic[XLEN-1:0]             lsu_write_data;
+logic                       mux_lsu_write_data;
 logic                       lsu_start_transaction;
 logic                       mux_lsu_use_addr_adder;
 logic[XLEN-1:0]             lsu_read_data;
@@ -154,7 +155,13 @@ always_comb begin
         lsu_address = '0;
 end
 
-//
+// LSU Write data selection
+always_comb begin
+    if (mux_lsu_write_data)
+        lsu_write_data = bank_rd_reg2_word;
+    else
+        lsu_write_data = '0;
+end
 
 instructor_fetch instructor_fetch (
     .clk(clk),
@@ -231,7 +238,7 @@ riscv_decoder decoder (
     .lsu_bytes_copied(lsu_bytes_copied),
     .lsu_write_op(lsu_write_op),    // 1 for write, 0 for read
     .lsu_sign_extension(lsu_sign_extension), // 1 for signed, 0 for unsigned
-    .lsu_write_data(lsu_write_data),
+    .mux_lsu_write_data(mux_lsu_write_data),
     .lsu_start_transaction(lsu_start_transaction),
     .mux_lsu_use_addr_adder(mux_lsu_use_addr_adder)
 );

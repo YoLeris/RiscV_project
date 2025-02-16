@@ -67,6 +67,7 @@ class AHBManagerAgent(uvm_component):
                 elif self.htrans != HTRANS_TYPE.IDLE:
                     self.logger.error(f"AHB Transaction {self.htrans} not handle")
                     self.__unhandleAHBTrans += 1
+            await Timer(10, units='ps')
     
         
     async def handleAHBTransfer(self):
@@ -83,7 +84,7 @@ class AHBManagerAgent(uvm_component):
         await self.clk.WaitDrivingTime()
         self.logger.debug("Drive ahb response for the data phase")
         self.hready = 1
-        self.hrdata = tr.hrdata
+        self.hrdata = tr.hrdata if tr.hrdata is not None else 0
         self.hresp = tr.hresp
 
     async def monitor_bus(self):
