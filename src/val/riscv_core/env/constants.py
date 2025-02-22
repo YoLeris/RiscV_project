@@ -1,0 +1,14 @@
+import enum
+
+@enum.unique
+class RISCV_INSTR_LENGTH(enum.IntEnum):
+    RV64 = 64
+    RV32 = 32
+
+@enum.unique
+class MEM_ADDR_SIZE(enum.IntEnum):
+    SYS64B = 64
+    SYS32B = 32
+
+SYSTEM_MEM_ADDR :MEM_ADDR_SIZE = MEM_ADDR_SIZE.SYS32B
+RISCV_LENGTH : RISCV_INSTR_LENGTH = RISCV_INSTR_LENGTH.RV32

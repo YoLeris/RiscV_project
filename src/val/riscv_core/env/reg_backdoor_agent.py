@@ -1,6 +1,6 @@
 import cocotb
 from pyuvm import *
-from env.clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 
 
 class RegisterBackdoorAgent(uvm_component): 
@@ -14,11 +14,11 @@ class RegisterBackdoorAgent(uvm_component):
         if self.clk_agent is None:
             raise TypeError(f"Clock agent was not passed to {self.get_name()}")
 
-
+    #TODO Refactor to use Register class instead
     def write_reg(self, reg_num, value):
         self.logger.debug(f"Writing to register {reg_num} value {value}")
         # await self.clk_agent.WaitDrivingTime()
-        self.dut.register_array[reg_num] = value
+        self.dut.register_array[reg_num].value = value
     
 
     def read_reg(self, reg_num) -> int:

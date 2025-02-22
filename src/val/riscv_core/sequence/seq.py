@@ -1,7 +1,7 @@
 from pyuvm import *
 from .riscv_instruction_seq_item import RiscVInstructionSeqItem
 import random
-from sequence.riscv_instruction_seq_item import available_riscv_instr
+from sequence.riscv_instruction_seq_item import available_RVinstr
 
 
 class Seq(uvm_sequence):
@@ -10,7 +10,7 @@ class Seq(uvm_sequence):
 
     async def body(self):
         for _ in range(1000):
-            instr :RiscVInstructionSeqItem = random.choice(available_riscv_instr)()
+            instr :RiscVInstructionSeqItem = random.choice(available_RVinstr)()
             tr = RiscVInstructionSeqItem("cmd_tr", instr=instr)
             await self.start_item(tr)
             tr.randomize()

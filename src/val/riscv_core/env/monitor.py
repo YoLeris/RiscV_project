@@ -1,13 +1,15 @@
 from pyuvm import *
-from .clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
 from cocotb.triggers import RisingEdge, FallingEdge
 from env.reg_backdoor_agent import RegisterBackdoorAgent
-from env.enum import HTRANS_TYPE
+from env.mem_agent import SimpleMemAgent
+from common.enum.ahb_enum import HTRANS_TYPE
 from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
+from sequence.riscv_instruction_s import S_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instruction_seq_item import available_riscv_instr
-from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem, Reg
+from sequence.riscv_instruction_seq_item import available_RVinstr
+from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
 
 
 
@@ -22,7 +24,7 @@ instrDict = {"funct": getOpcode}
 
 
 def setInstrDict():
-    for instr in available_riscv_instr:
+    for instr in available_RVinstr:
         print(instr)
         i = instr()
         if isinstance(i,R_typeRiscVInstruction):
@@ -51,7 +53,7 @@ def setInstrDict():
                 print(instrDict)
                 print(instr)
                 raise e
-        elif isinstance(i, I_typeRiscVInstruction):
+        elif isinstance(i, I_typeRiscVInstruction) or isinstance(i, S_typeRiscVInstruction):
             try:
                 instrDict[i.opcode][i.funct3] = instr
             except KeyError:
@@ -84,6 +86,7 @@ class Monitor(uvm_component):
         super().__init__(name, parent)
         self.dut = cocotb.top
         self.reg :RegisterBackdoorAgent = None 
+        self.mem :SimpleMemAgent = None
         self.clk :ClockAgent = None
         self.__first_hready = True
         setInstrDict()
@@ -95,6 +98,8 @@ class Monitor(uvm_component):
     def connect_phase(self):
         if self.reg is None:
             raise TypeError(f"Register agent not send to {self.get_name()}")
+        if self.mem is None:
+            raise TypeError(f"Memory agent not send to {self.get_name()}")
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
         return super().connect_phase()
@@ -102,10 +107,10 @@ class Monitor(uvm_component):
     async def sampleInstruction(self):
         self.logger.debug("Starting function sampleInstruction")
         addr = int(self.dut.i_bus_haddr.value)
-        await self.clk.WaitInputSamplingTime()
-        # TODO Make it possible to detect incorrect read (hresp == 1)
-        while self.dut.i_bus_hreadyout.value == 0: # and (self.dut.i_bus_hresp.value == 0):
-            await self.clk.WaitInputSamplingTime()
+        # await self.clk.WaitInputSamplingTime()
+        # # TODO Make it possible to detect incorrect read (hresp == 1)
+        # while self.dut.i_bus_hreadyout.value == 0: # and (self.dut.i_bus_hresp.value == 0):
+        #     await self.clk.WaitInputSamplingTime()
         # if self.__first_hready:
         #     self.__first_hready = False
         #     return
@@ -113,19 +118,13 @@ class Monitor(uvm_component):
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
         instr.instruction_value = instrVal
-        tr = RiscVInstructionSeqItem("mon_tr", instr)
+        self.logger.info(f"Instruction detected : {instr}")
+        tr :RiscVInstructionSeqItem = RiscVInstructionSeqItem("mon_tr", instr)
         tr.addr = addr
-        if hasattr(instr, "rs1"):
-            val = self.reg.read_reg(instr.rs1)
-            tr.writeReg = Reg(index=instr.rs1, value=val)
-        if hasattr(instr, "rs2"):
-            val = self.reg.read_reg(instr.rs2)
-            tr.writeReg = Reg(index=instr.rs2, value=val)
+        tr.instrTesting.sampleInput(self.reg, self.mem)
         await self.clk.WaitClockCycle(2)
         await self.clk.WaitOutputSamplingTime()
-        if hasattr(instr, "rd"):
-            val = self.reg.read_reg(instr.rd)
-            tr.resultReg = Reg(index=instr.rd, value=val)
+        tr.instrTesting.sampleOutput(self.reg, self.mem)
 
         self.ap.write(tr)
         self.logger.info(f"Transaction sampled : {tr}")
@@ -133,11 +132,11 @@ class Monitor(uvm_component):
     async def run_phase(self):
         while True:
             await self.clk.WaitInputSamplingTime()
-            hready = self.dut.i_bus_hready.value
+            hreadyout = self.dut.i_bus_hreadyout.value
             # await self.clk.WaitOutputSamplingTime()
             htrans = self.dut.i_bus_htrans
-            self.logger.debug(f"hready = {hready} htrans = {htrans}")
-            if hready == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
+            self.logger.debug(f"hreadyout = {hreadyout} htrans = {htrans}")
+            if hreadyout == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
                 cocotb.start_soon(self.sampleInstruction())
             
         

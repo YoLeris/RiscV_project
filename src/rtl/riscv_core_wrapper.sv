@@ -32,14 +32,13 @@ module riscv_core_wrapper #(
     output  logic[DATA_WIDTH/8-1:0] d_bus_hwstrb,
     output  HTRANS_TYPE             d_bus_htrans,
     output  logic                   d_bus_hwrite,
-    output  logic                   d_bus_hready,
+    input   logic                   d_bus_hready,
     input   logic[DATA_WIDTH-1:0]   d_bus_hrdata,
-    input   logic                   d_bus_hresp,
-    input   logic                   d_bus_hreadyout
+    input   logic                   d_bus_hresp
 );
 
     ahb_if_subordinate #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) i_bus ();
-    ahb_if_subordinate #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) d_bus ();
+    ahb_if_manager #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) d_bus ();
 
     assign i_bus_haddr = i_bus.haddr;
     assign i_bus_hsize = i_bus.hsize;
@@ -58,10 +57,9 @@ module riscv_core_wrapper #(
     assign d_bus_hwstrb = d_bus.hwstrb;
     assign d_bus_htrans = d_bus.htrans;
     assign d_bus_hwrite = d_bus.hwrite;
-    assign d_bus_hready = d_bus.hready;
+    assign d_bus.hready = d_bus_hready;
     assign d_bus.hrdata = d_bus_hrdata;
     assign d_bus.hresp = d_bus_hresp;
-    assign d_bus.hreadyout = d_bus_hreadyout;
 
     riscv_core #(.XLEN(XLEN), .LOG2_XLEN(LOG2_XLEN)) rv_core (
         .clk(clk),

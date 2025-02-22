@@ -26,7 +26,7 @@ class BaseTest(uvm_test):
         # self.drop_objection()
 
     def end_of_elaboration_phase(self):
-        self.set_logging_level_hier(INFO)
+        self.set_logging_level_hier(DEBUG)
     
     async def timeout_checker(self):
         await Timer(self.timeout, units="ns")

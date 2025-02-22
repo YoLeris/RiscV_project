@@ -1,7 +1,9 @@
 from pyuvm import *
 from .scoreboard import Scoreboard
 from sequence.seq_item import SeqItem
-from .clk_agent import ClockAgent
+from common.agents.clk_agent import ClockAgent
+from common.agents.ahb_manager_agent import AHBManagerAgent
+from common.agents.master_slave_bus import MasterSlaveBus
 from .monitor import Monitor
 from .driver import Driver
 
@@ -31,11 +33,17 @@ class Env(uvm_env):
         self.coverage = Coverage("coverage", self)
         self.driver = Driver("driver", self)
         self.seqr = uvm_sequencer("seqr", self)
+        self.ahb_agent = AHBManagerAgent('ahb_agent', self, 'd_bus_')
+        self.ahb2driver_bus = MasterSlaveBus()
         self.driver.clk = self.clk_agent
+        self.driver.slave_port = self.ahb2driver_bus.slave
         self.monitor.clk = self.clk_agent
+        self.ahb_agent.clk = self.clk_agent
+        self.ahb_agent.master_port = self.ahb2driver_bus.master
         ConfigDB().set(None, "*", "SEQR", self.seqr)
 
     def connect_phase(self):
         self.monitor.ap.connect(self.scoreboard.tr_export)
         self.monitor.ap.connect(self.coverage.analysis_export)
+        self.ahb_agent.ap.connect(self.monitor.tr_export)
         self.driver.seq_item_port.connect(self.seqr.seq_item_export)

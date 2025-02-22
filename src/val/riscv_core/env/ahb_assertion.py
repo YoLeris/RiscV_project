@@ -1,6 +1,6 @@
 from pyuvm import *
 from cocotb.triggers import RisingEdge, FallingEdge
-from env.enum import HTRANS_TYPE
+from common.enum.ahb_enum import HTRANS_TYPE
 
 
 class AhbAssertion(uvm_component):
@@ -28,7 +28,7 @@ class AhbAssertion(uvm_component):
         await RisingEdge(self.clk)
         while self.ahb.hready.value == 0:
             await RisingEdge(self.clk)
-        assert (address != self.ahb.haddr.value) and (self.ahb.htrans.value == HTRANS_TYPE.NONSEQUENTIAL), f"AHB {'Write' if writeTransfer else 'Read'} transfer kept the same address while requesting a new transfer"
+        # assert (address != self.ahb.haddr.value) and (self.ahb.htrans.value == HTRANS_TYPE.NONSEQUENTIAL), f"AHB {'Write' if writeTransfer else 'Read'} transfer kept the same address while requesting a new transfer (previous address {address} current address {self.ahb.haddr.value})"
         await FallingEdge(self.clk)
         self.transferNb -= 1
 

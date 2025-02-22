@@ -1,11 +1,11 @@
 from pyuvm import *
 from .riscv_instruction_seq_item import RiscVInstructionSeqItem
 import random
-from sequence.riscv_instruction_seq_item import available_riscv_instr
+from sequence.riscv_instruction_seq_item import available_RVinstr
 
 
 class InstructionTestingSeq(uvm_sequence):
-    def __init__(self, name="uvm_sequence", instr=available_riscv_instr[0], nb=100):
+    def __init__(self, name="uvm_sequence", instr=available_RVinstr[0], nb=100):    #
         super().__init__(name)
         self.instr = instr
         self.nb = nb
@@ -29,6 +29,6 @@ class AllInstructionTestingSeq(uvm_sequence):
         self.nb = nb
 
     async def body(self):
-        for i in available_riscv_instr:
+        for i in available_RVinstr:
             seq = InstructionTestingSeq("instr_seq", instr=i, nb=self.nb)
             await seq.start(self.sequencer)

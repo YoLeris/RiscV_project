@@ -30,12 +30,13 @@ logic[ADDR_WIDTH-1:0] address_tr;
 logic[XLEN-1:0] read_data_nxt;
 
 assign bus.hsize = 3'd2;
+assign read_data = read_data_nxt;
 
 always_ff @( posedge clk, rst ) begin
     if (rst) begin
         load_store_done <= '0;
         load_store_started <= '0;
-        read_data <= '0;
+        // read_data <= '0;
         waiting_bus_resp <= '0;
         wait_read <= '0;
         bytes_tr <= '0;
@@ -44,7 +45,7 @@ always_ff @( posedge clk, rst ) begin
     end
     else begin
         load_store_done <= load_store_done_nxt;
-        read_data <= read_data_nxt;
+        // read_data <= read_data_nxt;
         waiting_bus_resp <= (!bus_resp_received && waiting_bus_resp) | start_transaction;
         // read_data <= bus_resp_received & wait_read ? bus.hrdata : '0;
         wait_read <= !write_op;
@@ -57,7 +58,7 @@ end
 
 always_comb begin
     read_data_nxt = '0;
-    bus.htrans = (start_transaction && bus.hready) ? NONSEQ : IDLE;
+    bus.htrans = start_transaction ? NONSEQ : IDLE;
     bus.haddr = start_transaction ? (address & (~(32'h3))) : '0;
     bus.hwdata = '0;
     bus.hwstrb = '0;
