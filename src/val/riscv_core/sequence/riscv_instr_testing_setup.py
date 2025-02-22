@@ -240,7 +240,7 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
         if addrImm & (1 << 11):
             addrImm = (~((1<<12) - 1)) | self.addrImm
         self.addr = (self.addrReg.val + addrImm) & ((1 << 32) - 1)
-        print(f"Address sampled : @0x{self.addr:08X} ({self.addrReg} + {self.addrImm})")
+        # print(f"Address sampled : @0x{self.addr:08X} ({self.addrReg} + {self.addrImm})")
         self.wordMem = mem.ReadMemWord(self.addr)
     
     def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
@@ -251,6 +251,12 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
     def predictOutput(self):
         self.wordReg.index = self.instrType.rd
         self.wordReg.val = self.wordMem & self.strobe
+        # print(f"funct3 {self.instrType.funct3}")
+        if (self.instrType.funct3 & 4) == 0: # Signed load
+            # print(f"Signed operation. mask {2**(8*(2**self.instrNumBytes) - 1)}")
+            if self.wordReg.val & 2**(8*(2**self.instrNumBytes) - 1): # MSB set to 1
+                # print(f"strobe = {self.strobe}, ~strobe ={~self.strobe}, mask = {(2**32-1 if self.memAddrType == MEM_ADDR_SIZE.SYS32B else 2**64-1)}")
+                self.wordReg.val |= ~self.strobe & (2**32-1 if self.memAddrType == MEM_ADDR_SIZE.SYS32B else 2**64-1)
         # match(self.instrType.name):
         #     case 'LW':
         #         self.wordReg.val = self.wordMem & self.strobe
@@ -355,7 +361,7 @@ class SetupStoreInstructionTesting(SetupRISCVInstructionTesting):
             addrImm = (~((1<<12) - 1)) | self.addrImm
         self.addr = (self.addrReg.val + addrImm) & ((1 << 32) - 1)
         self.wordReg = Reg(index=self.instrType.rs2, value=reg.read_reg(self.instrType.rs2)) 
-        print(f"Type of wordReg {type(self.wordReg)}")
+        # print(f"Type of wordReg {type(self.wordReg)}")
     
     def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
         self.wordMem = mem.ReadMemWord(self.addr)

@@ -123,14 +123,22 @@ class SRAI(I_SHIFT_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="SRAI", opcode = 0b0010011, funct3 = 0b101, imm7 = 0b0100000)
 
+class LB(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="LH", opcode = 0b0000011, funct3 = 0b000, avoid_same_reg=True)
+
+class LH(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="LH", opcode = 0b0000011, funct3 = 0b001, avoid_same_reg=True)
+
 class LW(I_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="LW", opcode = 0b0000011, funct3 = 0b010, avoid_same_reg=True)
 
-class LHU(I_typeRiscVInstruction):
-    def __init__(self):
-        super().__init__(name="LHU", opcode = 0b0000011, funct3 = 0b101, avoid_same_reg=True)
-
 class LBU(I_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="LBU", opcode = 0b0000011, funct3 = 0b100, avoid_same_reg=True)
+
+class LHU(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="LHU", opcode = 0b0000011, funct3 = 0b101, avoid_same_reg=True)

@@ -269,23 +269,35 @@ always_comb begin : instr_decode
             alu_operation_nxt = SRA;
             alu_word_in_b_temp[4:0] = shamt;
         end
+        {7'b0000011, 3'b000, 7'd0}: begin   // LB
+            lsu_write_op_nxt = '0;
+            lsu_sign_extension_nxt = '1;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b00;
+        end
+        {7'b0000011, 3'b001, 7'd0}: begin   // LH
+            lsu_write_op_nxt = '0;
+            lsu_sign_extension_nxt = '1;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b01;
+        end
         {7'b0000011, 3'b010, 7'd0}: begin   // LW
             lsu_write_op_nxt = '0;
             lsu_sign_extension_nxt = '1;
             lsu_start_transaction_nxt = '1;
             lsu_bytes_copied_nxt = 2'b10;
         end
-        {7'b0000011, 3'b101, 7'd0}: begin   // LHU
-            lsu_write_op_nxt = '0;
-            lsu_sign_extension_nxt = '0;
-            lsu_start_transaction_nxt = '1;
-            lsu_bytes_copied_nxt = 2'b01;
-        end
         {7'b0000011, 3'b100, 7'd0}: begin   // LBU
             lsu_write_op_nxt = '0;
             lsu_sign_extension_nxt = '0;
             lsu_start_transaction_nxt = '1;
             lsu_bytes_copied_nxt = 2'b00;
+        end
+        {7'b0000011, 3'b101, 7'd0}: begin   // LHU
+            lsu_write_op_nxt = '0;
+            lsu_sign_extension_nxt = '0;
+            lsu_start_transaction_nxt = '1;
+            lsu_bytes_copied_nxt = 2'b01;
         end
         default: begin
             error_instruction_decoding = '1;
