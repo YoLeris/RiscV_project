@@ -18,7 +18,8 @@ class Driver(uvm_driver):
         self.reg :RegisterBackdoorAgent = None 
         self.mem :SimpleMemAgent = None
         self.clk :ClockAgent = None
-        self.slave_port :SlaveInterface = None
+        self.d_bus_slave_port :SlaveInterface = None
+        self.i_bus_slave_port :SlaveInterface = None
 
     def connect_phase(self):
         if self.reg is None:
@@ -27,7 +28,9 @@ class Driver(uvm_driver):
             raise TypeError(f"Memory agent not send to {self.get_name()}")
         if self.clk is None:
             raise TypeError(f"Clock agent not send to {self.get_name()}")
-        if self.slave_port is None:
+        if self.d_bus_slave_port is None:
+            raise TypeError(f"Slave Interface not send to {self.get_name()}")
+        if self.i_bus_slave_port is None:
             raise TypeError(f"Slave Interface not send to {self.get_name()}")
         return super().connect_phase()
     
@@ -43,56 +46,23 @@ class Driver(uvm_driver):
             htrans = self.dut.i_bus_htrans.value
             hwrite = self.dut.i_bus_hwrite.value
             hready = self.dut.i_bus_hready.value
+            if htrans == HTRANS_TYPE.IDLE:
+                self.dut.i_bus_hreadyout.value = 1
         self.logger.debug(f"Exiting WaitInstrReadReq")
 
 
     async def run_phase(self):
+        self.set_logging_level_hier(DEBUG)
         self.dut.new_pc_addr.value = 0
         self.dut.load_pc.value = 0
         await FallingEdge(self.dut.rst)
         cocotb.start_soon(self.handle_dbus())
-        # self.dut.i_bus_hready.value = 1
-        while True:
-            tr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
-            self.logger.info(f"Transaction received : {tr}")
-
-            # Wait for read request from the RISC
-            await self.WaitInstrReadReq()
-            haddr = self.dut.i_bus_haddr.value
-            hsize = self.dut.i_bus_hsize.value
-            hwdata = self.dut.i_bus_hwdata.value
-            hwstrb = self.dut.i_bus_hwstrb.value
-            assert hsize == 2
-            # Wait for correct signals to send transaction
-            await self.clk.WaitDrivingTime()
-            if random.random() > 0.8:
-                self.dut.i_bus_hreadyout.value = 0
-                clkCycleDelay = math.floor(random.normalvariate(0, 2))
-                clkCycleDelay = 1 + clkCycleDelay if clkCycleDelay > 0 else 1
-                self.logger.debug(f"Adding {clkCycleDelay} clock cycle delay before sending the response")
-                for _ in range(clkCycleDelay):
-                    await self.clk.WaitDrivingTime()
-
-            tr.instrTesting.setupSystemForInstruction(self.reg, self.mem)
-
-            self.logger.debug(f"Sent instruction: {tr.rv_instr}")
-            self.dut.i_bus_hresp.value = 0
-            self.dut.i_bus_hreadyout.value = 1
-            self.dut.i_bus_hrdata.value = tr.rv_instr.instruction_value
-            # self.dut.instr_fetch_value.value = tr.rv_instr.instruction_value
-            # self.dut.instr_fetch_valid.value = 1
-
-            # Pull down hready 
-            await RisingEdge(self.clk.clk_vif.getClockSignal())
-            self.dut.i_bus_hreadyout.value = 0
-            # self.dut.instr_fetch_valid.value = 0
-
-            self.seq_item_port.item_done()
+        cocotb.start_soon(self.handle_ibus())
 
     async def handle_dbus(self):
         while True:
             tr :AHBTransfer = None
-            tr = await self.slave_port.get()
+            tr = await self.d_bus_slave_port.get()
             try:
                 if tr.hwrite:
                     self.mem.WriteMemWord(tr.haddr, tr.hwdata, tr.hwstrb)
@@ -103,7 +73,27 @@ class Driver(uvm_driver):
                 tr.hrdata = random.getrandbits(32)
             else:
                 tr.hresp = 0
-            await self.slave_port.put(tr)
+            await self.d_bus_slave_port.put(tr)
+
+    async def handle_ibus(self):
+        while True:
+            tr :AHBTransfer = None
+            tr = await self.i_bus_slave_port.get()
+            self.logger.debug(f"Read request received from the Slave manager {tr}")
+            assert tr.hwrite == False
+            tr.hresp = 0    #TODO Handle error scenario here
+            if tr.htrans == HTRANS_TYPE.NONSEQUENTIAL:
+                instr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
+                instr.instrTesting.setupSystemForInstruction(self.reg, self.mem)
+                # TODO handle delay
+                self.logger.info(f"Transaction received : {instr}")
+                tr.hrdata = instr.rv_instr.instruction_value
+                await self.i_bus_slave_port.put(tr)
+                self.seq_item_port.item_done()
+            else:
+                tr.hrdata = 0   # TODO Randomize value
+                await self.i_bus_slave_port.put(tr)
+                
             
             
             

@@ -28,7 +28,7 @@ always_comb begin
     bus.hresp = '0;
     temp_sel = bus.hsel;
 
-    // if (transfer_in_progress) begin
+    if (transfer_in_progress) begin
         if (|bus.hsel) begin
             for (int i = 0; i < SUBORDINATE_NB; i++) begin
                 if (bus.hsel[i] == 1'b1) begin
@@ -46,12 +46,13 @@ always_comb begin
                 end
             end
         end
-    // end
-    // else begin
-    //     bus.hready = '1;
-    // end
-    // transfer_in_progress_nxt = ((bus.htrans == NONSEQ) && (!transfer_in_progress || (transfer_in_progress && bus.hready))) 
-    //                          || (transfer_in_progress && !bus.hready);
+    end
+    else begin
+        // After the reset always set the hready high for the first transfer to start, then all cycle after that must have a transfer in.
+        // When receiving a IDLE transfer the subordinate must send back hreadyout.
+        bus.hready = !rst;
+    end
+    transfer_in_progress_nxt = 1;
 end
 
 

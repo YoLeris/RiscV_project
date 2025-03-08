@@ -35,7 +35,7 @@ class AllInstructionTest(BaseTest):
 class LastInstructionTest(BaseTest):
     def __init__(self, name, parent):
         super().__init__(f"{name}_last", parent)
-        self.nb_instr_per_type = 10
+        self.nb_instr_per_type = 100
 
     def build_phase(self):
         self.env = Env("env", self, nb_instruction_expected=1 * self.nb_instr_per_type)

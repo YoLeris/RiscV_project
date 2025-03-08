@@ -1,8 +1,4 @@
 
-typedef enum logic[1:0] { IDLE = 2'b00, BUSY = 2'b01, NONSEQ = 2'b10, SEQ = 2'b11 } HTRANS_TYPE;
-
-localparam INSTR_FETCH = 0;
-
 interface ahb_if_manager #(
     ADDR_WIDTH=32,
     DATA_WIDTH=32

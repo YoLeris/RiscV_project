@@ -64,11 +64,11 @@ class SetupRISCVInstructionTesting(ABC):
         pass
 
     @abstractmethod
-    def sampleOutput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+    def sampleOutput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent, pcAddr :list = None):
         pass
 
     @abstractmethod
-    def predictOutput(self):
+    def predictOutput(self, addr :int = None):
         pass
 
     @abstractmethod
@@ -127,12 +127,12 @@ class SetupALUInstructionTesting(SetupRISCVInstructionTesting):
             val = reg.read_reg(self.instrType.rs2)
             self.writeReg = Reg(index=self.instrType.rs2, value=val)
     
-    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
         if hasattr(self.instrType, "rd"):
             val = reg.read_reg(self.instrType.rd)
             self.resultReg = Reg(index=self.instrType.rd, value=val)
     
-    def predictOutput(self):
+    def predictOutput(self, addr :int = None):
         word_a = int(self.writeReg[0].val)
         if isinstance(self.instrType, R_typeRiscVInstruction):
             word_b = int(self.writeReg[1].val)
@@ -143,7 +143,7 @@ class SetupALUInstructionTesting(SetupRISCVInstructionTesting):
                 word_b = self.instrType.imm
         temp_tr :AluSeqItem = AluSeqItem("temp_tr", word_a, word_b, getAluOps(self.instrType))
         self.resultReg.index = self.instrType.rd
-        self.resultReg.val = alu_prediction(temp_tr)
+        self.resultReg.val = alu_prediction(temp_tr) if self.resultReg.index else 0
 
         
     
@@ -240,17 +240,17 @@ class SetupLoadInstructionTesting(SetupRISCVInstructionTesting):
         if addrImm & (1 << 11):
             addrImm = (~((1<<12) - 1)) | self.addrImm
         self.addr = (self.addrReg.val + addrImm) & ((1 << 32) - 1)
-        # print(f"Address sampled : @0x{self.addr:08X} ({self.addrReg} + {self.addrImm})")
+        print(f"Address sampled : @0x{self.addr:08X} ({self.addrReg} + {self.addrImm})")
         self.wordMem = mem.ReadMemWord(self.addr)
     
-    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
         ind = self.instrType.rd 
         val = reg.read_reg(ind)
         self.wordReg = Reg(index=ind, value=val)
     
-    def predictOutput(self):
+    def predictOutput(self, addr :int = None):
         self.wordReg.index = self.instrType.rd
-        self.wordReg.val = self.wordMem & self.strobe
+        self.wordReg.val = self.wordMem & self.strobe if self.wordReg.index else 0
         # print(f"funct3 {self.instrType.funct3}")
         if (self.instrType.funct3 & 4) == 0: # Signed load
             # print(f"Signed operation. mask {2**(8*(2**self.instrNumBytes) - 1)}")
@@ -363,10 +363,10 @@ class SetupStoreInstructionTesting(SetupRISCVInstructionTesting):
         self.wordReg = Reg(index=self.instrType.rs2, value=reg.read_reg(self.instrType.rs2)) 
         # print(f"Type of wordReg {type(self.wordReg)}")
     
-    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent):
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
         self.wordMem = mem.ReadMemWord(self.addr)
     
-    def predictOutput(self):
+    def predictOutput(self, addr :int = None):
         self.wordMem = self.wordReg.val & self.strobe | self.wordMem & ~self.strobe
         
     @property
@@ -395,3 +395,75 @@ class SetupStoreInstructionTesting(SetupRISCVInstructionTesting):
     def __str__(self) -> str:
         s = f"@0x{self.addr:08X} ({self.addrReg} + {self.addrImm:03X}) mem word = 0x{self.wordMem:08X} reg word {self.wordReg}"
         return s
+
+
+class SetupJumpInstructionTesting(SetupRISCVInstructionTesting):
+
+    def __init__(self, instrType: RiscVInstruction) -> None:
+        super().__init__(instrType)
+        self.addrReg :Reg = None
+        self.resultReg :Reg = None
+        self.nextPc :int = None
+
+
+    def randomize(self, unusable_register_fifo, fifo_size):
+        try:
+            self.addrReg = Reg(index=self.instrType.rs1, value=random.getrandbits(32))
+        except AttributeError as e:
+            pass
+        self.resultReg = Reg(index=self.instrType.rd, value=0xdeadbeef)
+        unusable_register_fifo.append(self.instrType.rd)
+        if len(unusable_register_fifo) > fifo_size:
+            unusable_register_fifo.pop(0)
+
+    def clone(self):
+        new :SetupJumpInstructionTesting = SetupJumpInstructionTesting(self.instrType)
+        if self.addrReg is not None:
+            new.addrReg = Reg(self.addrReg.index, self.addrReg.val)
+        new.resultReg = Reg(self.resultReg.index, self.resultReg.val)
+        return new
+    
+    def setupSystemForInstruction(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        if self.addrReg:
+            reg.write_reg(self.addrReg.index, self.addrReg.val)
+
+    def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        if hasattr(self.instrType, "rs1"):
+            val = reg.read_reg(self.instrType.rs1)
+            self.addrReg = Reg(index=self.instrType.rs1, value=val)
+    
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
+        if hasattr(self.instrType, "rd"):
+            val = reg.read_reg(self.instrType.rd)
+            self.resultReg = Reg(index=self.instrType.rd, value=val)
+            self.nextPc = pcAddr[1]
+    
+    def predictOutput(self, addr):
+        if self.addrReg is not None:
+            self.nextPc = self.addrReg.val + self.instrType.signed_extended_immediate
+        else:
+            self.nextPc = addr + self.instrType.signed_extended_immediate 
+        self.nextPc &= (1 << 32) - 1
+        if self.nextPc < 0:
+            self.nextPc += 1 << 32
+        print(f"immediate : {self.instrType.signed_extended_immediate:X} addr : {addr:X} next pc : {self.nextPc:X}")
+        self.resultReg.index = self.instrType.rd
+        self.resultReg.val = addr + 4 if self.resultReg.index else 0
+
+        
+    
+    def __eq__(self, other) -> bool:
+        b = self.resultReg == other.resultReg and self.nextPc == other.nextPc
+        b = b and self.addrReg == other.addrReg
+        return b
+    
+    def __str__(self) -> str:
+        s = f"@0x{f'{self.nextPc:08X}' if self.nextPc is not None else 'deadbeef'}"
+        if self.addrReg:
+            s += f" {self.addrReg}"
+        s += f" {self.resultReg}"
+        return s
+
+    @property
+    def incorrectOutput(self):
+        return f"0x{self.resultReg.val:08X} @0x{f'{self.nextPc:08X}' if self.nextPc is not None else 'deadbeef'}"

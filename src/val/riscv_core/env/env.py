@@ -8,6 +8,7 @@ from env.ahb_assertion import AhbAssertion
 from env.assertion import Assertion
 from env.mem_agent import SimpleMemAgent
 from common.agents.ahb_manager_agent import AHBManagerAgent
+from common.agents.ahb_slave_agent import AHBSlaveAgent
 from common.agents.master_slave_bus import MasterSlaveBus
 import enum
 
@@ -44,18 +45,23 @@ class Env(uvm_env):
         self.clk_agent = ClockAgent("clk_agent", self, 10)
         self.reg_agent = RegisterBackdoorAgent("reg_agent", self, cocotb.top.rv_core.bank_register)
         self.simple_mem = SimpleMemAgent("simple_memory", self)
-        self.ahb_agent = AHBManagerAgent('ahb_agent', self, 'd_bus_')
-        self.ahb2driver_bus = MasterSlaveBus()
+        self.d_bus_ahb_agent = AHBManagerAgent('d_bus_ahb_agent', self, 'd_bus_')
+        self.i_bus_ahb_agent = AHBSlaveAgent('i_bus_ahb_agent', self, 'i_bus_')
+        self.ahb2driver_d_bus = MasterSlaveBus()
+        self.ahb2driver_i_bus = MasterSlaveBus()
         self.reg_agent.clk_agent = self.clk_agent
         self.driver.clk = self.clk_agent
         self.driver.reg = self.reg_agent
         self.driver.mem = self.simple_mem
-        self.driver.slave_port = self.ahb2driver_bus.slave
+        self.driver.d_bus_slave_port = self.ahb2driver_d_bus.slave
+        self.driver.i_bus_slave_port = self.ahb2driver_i_bus.slave
         self.mon.clk = self.clk_agent
         self.mon.reg = self.reg_agent
         self.mon.mem = self.simple_mem
-        self.ahb_agent.clk = self.clk_agent
-        self.ahb_agent.master_port = self.ahb2driver_bus.master
+        self.d_bus_ahb_agent.clk = self.clk_agent
+        self.d_bus_ahb_agent.master_port = self.ahb2driver_d_bus.master
+        self.i_bus_ahb_agent.clk = self.clk_agent
+        self.i_bus_ahb_agent.master_port = self.ahb2driver_i_bus.master
         self.ibus_assertion = AhbAssertion("i_bus_assertion", self, cocotb.top.i_bus)
         self.assertion = Assertion("assertion", self)
 

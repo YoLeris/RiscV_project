@@ -8,78 +8,52 @@ module instructor_fetch #(
     input   logic               clk,
     input   logic               rst,
     output  logic[XLEN-1:0]     instruction,
-    output  logic[XLEN-1:0]     PC,
-    input   logic[XLEN-1:0]     load_pc_addr,
-    input   logic               load_pc,
+    output  logic               instr_valid,
+    output  logic[XLEN-1:0]     instr_pc,
+    input   logic[XLEN-1:0]     pc,
+    output  logic               pc_increment,
     input   logic               halt_instr_fetch,
-    input   logic[XLEN-1:0]     new_pc_value,
-    input   logic               change_pc,
     ahb_if_manager.master       i_bus
 );
 
-logic[XLEN-1:0] actual_pc, initial_pc, next_pc;
-logic[XLEN-1:0] prev_instr;
-logic new_fetch_instr;
 logic end_of_reset_ff1, end_of_reset_ff2, end_of_reset = '0;
 logic second_fetch;
+logic[XLEN-1:0] previous_pc;
+HTRANS_TYPE htrans_ff, htrans_nxt;
 
-// assign i_bus.hsize = 3'b010;
-
+// TODO Make sure the haddr does not change when the hready signal is low if NONSEQ has started. add corresponding assertion on the tb.
 always_ff @( posedge clk, rst ) begin
     if (rst) begin
-        // instr_addr <= 0;
-        // fetch_instr <= 0;
-        i_bus.haddr <= '0;
-        i_bus.htrans <= IDLE;
-        // instruction <= '0;
-        if (load_pc) begin
-            initial_pc <= load_pc_addr;
-        end
         end_of_reset <= '1;
         end_of_reset_ff1 <= '1;
         end_of_reset_ff2 <= '1;
         second_fetch <= '1;
+        previous_pc <= '0;
     end
     else begin
-        // fetch_instr <= end_of_reset ? '0 : new_fetch_instr;
-        i_bus.htrans <= end_of_reset_ff1 ? IDLE : NONSEQ;
-        if (change_pc) begin
-            // instr_addr <= new_pc_value;
-            i_bus.haddr <= new_pc_value;
-        end else begin
-            // instr_addr <= pc;
-            i_bus.haddr <=end_of_reset ? actual_pc : next_pc;
-        end
-        PC <= actual_pc;
         second_fetch <= end_of_reset;
         end_of_reset <= end_of_reset_ff1;
         end_of_reset_ff1 <= end_of_reset_ff2;
         end_of_reset_ff2 <= '0;
+        previous_pc <= pc;
     end
 end
 
-// always_ff @( negedge rst ) begin : end_of_reset_block
-//     // end_of_reset <= '1;
-//     end_of_reset_ff1 <= '1;
-//     end_of_reset_ff2 <= '1;
-// end
-
 always_comb begin
-    actual_pc = PC;
-    next_pc = i_bus.haddr;
-    new_fetch_instr = 1'b0;
+    htrans_nxt = halt_instr_fetch ? IDLE : NONSEQ;
     i_bus.hsize = 3'b010;
     i_bus.hwdata = '0;
     i_bus.hwstrb = '0;
     i_bus.hwrite = '0;
+    i_bus.haddr = pc;
+    i_bus.htrans = halt_instr_fetch | rst ? IDLE : NONSEQ;;
     instruction = i_bus.hrdata;     // TODO take into account if data is invalid (Have a way to halt the execution)
-    if (!halt_instr_fetch) begin
-        new_fetch_instr = 1'b1;
-        // If valid data transfer received
-        if (i_bus.hready | second_fetch) begin     // TODO use hresp
-            actual_pc = next_pc;
-            next_pc = next_pc + 4;
-        end
-    end 
+    instr_valid = i_bus.hready;
+    pc_increment = '0;
+    instr_pc = '0;
+    if (instr_valid) begin
+        pc_increment = '1;
+        instr_pc = previous_pc;
+    end
 end
 endmodule

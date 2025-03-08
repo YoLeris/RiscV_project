@@ -1,12 +1,13 @@
 from pyuvm import *
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting
+from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting, SetupJumpInstructionTesting
 from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
 from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU, LH, LB
 from sequence.riscv_instruction_s import SW, SH, SB
+from sequence.riscv_instruction_j import JAL
 
 
-available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW)
+available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW, JAL)
 
 setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SUB : SetupALUInstructionTesting, 
@@ -30,7 +31,8 @@ setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      LHU : SetupLoadInstructionTesting,
                      SB : SetupStoreInstructionTesting,
                      SH : SetupStoreInstructionTesting,
-                     SW : SetupStoreInstructionTesting}
+                     SW : SetupStoreInstructionTesting,
+                     JAL : SetupJumpInstructionTesting}
 
 
 
@@ -42,7 +44,9 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         super().__init__(name)
         self.rv_instr :RiscVInstruction = instr
         self.addr :int = 0
+        print(type(instr))
         self.instrTesting :SetupRISCVInstructionTesting = setupRVinstr_dict[type(instr)](instr)
+        print(type(self.instrTesting))
     
     def randomize(self, use_queue=True):
         # self.rv_instr = random.choice(list(InstrName))
@@ -59,7 +63,7 @@ class RiscVInstructionSeqItem(uvm_sequence_item):
         return b
 
     def __str__(self):
-        s = f"{self.get_name()} : @{self.addr} {self.rv_instr} {self.instrTesting}"
+        s = f"{self.get_name()} : @{self.addr:08X} {self.rv_instr} {self.instrTesting}"
         return s
     
     def clone(self):

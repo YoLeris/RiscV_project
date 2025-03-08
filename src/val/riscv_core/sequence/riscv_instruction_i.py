@@ -62,6 +62,12 @@ class I_typeRiscVInstruction(RiscVInstruction):
     def imm(self):
         return self.__imm
     
+    @property
+    def signed_extended_immediate(self):
+        if self.__imm & (1 << 11):
+            return ~((1 << 12) - 1) | self.__imm
+        return self.__imm
+    
     @imm.setter
     def imm(self, val :int):
         if val < 0 or val >= 2**12:

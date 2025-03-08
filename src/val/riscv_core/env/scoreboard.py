@@ -35,7 +35,7 @@ class Scoreboard(uvm_component):
     def prediction(self, tr :RiscVInstructionSeqItem):
         results :RiscVInstructionSeqItem = tr.clone()
         # Do the prediction
-        results.instrTesting.predictOutput()
+        results.instrTesting.predictOutput(results.addr)
         return results
     
     async def run_phase(self):
