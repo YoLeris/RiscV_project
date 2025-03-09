@@ -181,6 +181,7 @@ always_comb begin : instr_type_decode
         7'b0000011: instr_type = I; // Load instruction
         7'b0100011: instr_type = S; // Store instruction
         7'b1101111: instr_type = J; // JAL instruction
+        7'b1100111: instr_type = I; // JALR instruction
         default: instr_type = NONE; 
     endcase
 end
@@ -280,6 +281,11 @@ always_comb begin : instr_decode
             alu_word_in_b_temp = {{11{imm21[20]}}, imm21};
             alu_word_in_a_nxt1 = instr_pc;
             mux_alu_word_in_a_nxt1 = IMM_VAL;
+        end
+        {7'b1100111,3'b000, 7'd0}: begin    // JALR
+            jbu_op = '1;
+            mux_alu_word_in_a_nxt1 = REG_VAL;
+            bank_rd_reg1_index = rs1;
         end
         {7'b0110011,3'b000, 7'd0}: begin    // ADD
             alu_operation_nxt1 = ADD;

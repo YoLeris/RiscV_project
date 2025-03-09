@@ -101,6 +101,10 @@ class I_SHIFT_typeRiscVInstruction(I_typeRiscVInstruction):
             self.__imm = val
 
 
+class JALR(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="JALR", opcode = 0b1100111, funct3 = 0b000)
+
 class ADDI(I_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="ADDI", opcode = 0b0010011, funct3 = 0b000)
