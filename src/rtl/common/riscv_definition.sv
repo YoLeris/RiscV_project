@@ -6,6 +6,10 @@ typedef enum { NONE, R, I, I_SHIFT, S, B, U, J } RISCV_INSTR_TYPE;
 
 typedef enum logic { IMM_VAL, REG_VAL } MUX_ALU_TYPE;
 
-typedef enum logic[1:0] { DECODER_VAL, ALU_VAL, LSU_VAL, EARLY_ALU_VAL } MUX_BANK_TYPE;
+typedef enum logic[2:0] { DECODER_VAL, ALU_VAL, CLU_VAL, LSU_VAL, EARLY_ALU_VAL } MUX_BANK_TYPE;
 
-typedef enum logic { INSTR_FETCH = '0, DECODER = '1 } MUX_PC_INCR_TYPE;
+typedef enum logic[3:0] { NOP, ADD, SUB, AND, OR, XOR, SLL, SRL, SRA } OPCODE_ALU;
+
+typedef enum logic[2:0] { NOCMP, EQ, SLT, SLTU, GE, GEU } OPCODE_CLU;
+
+typedef enum logic[1:0] { NORMAL, JUMP, BRANCH } MUX_PC;

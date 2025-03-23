@@ -1,6 +1,4 @@
 
-typedef enum { ADD, SUB, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU, NOP} OPCODE_ALU;
-
 module ALU #(
     parameter integer XLEN = 32,
     parameter integer LOG2_XLEN = $clog2(XLEN)
@@ -26,10 +24,32 @@ always_comb begin
         SLL: word_output = word_in_a << num_bit_to_shift;
         SRL: word_output = word_in_a >> num_bit_to_shift;
         SRA: word_output = word_in_a >>> num_bit_to_shift;
-        SLT: word_output = $signed(word_in_a) < $signed(word_in_b) ? 32'd1 : 32'd0;
-        SLTU: word_output = word_in_a < word_in_b ? 32'd1 : 32'd0;
         default: word_output = 0;
     endcase
 end
 
 endmodule : ALU
+
+// Comparison Logic Unit
+module CLU #(
+    parameter integer XLEN = 32
+) (
+    input   logic[XLEN-1:0] word_in_a,
+    input   logic[XLEN-1:0] word_in_b,
+    input   OPCODE_CLU      operation,
+    output  logic           word_output
+);
+
+always_comb begin 
+    word_output = '0;  // maybe to put the new value to 0 not a FSM
+    unique case (operation)
+        EQ: word_output = word_in_a === word_in_b ? 1'd1 : 1'd0;
+        SLT: word_output = $signed(word_in_a) < $signed(word_in_b) ? 1'd1 : 1'd0;
+        SLTU: word_output = word_in_a < word_in_b ? 1'd1 : 1'd0;
+        GE: word_output = $signed(word_in_a) >= $signed(word_in_b) ? 1'd1 : 1'd0;
+        GEU: word_output = word_in_a >= word_in_b ? 1'd1 : 1'd0;
+        default: word_output = 0;
+    endcase
+end
+    
+endmodule : CLU

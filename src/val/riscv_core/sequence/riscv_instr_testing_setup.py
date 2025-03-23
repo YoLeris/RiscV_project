@@ -6,6 +6,8 @@ from env.reg_backdoor_agent import RegisterBackdoorAgent
 from env.mem_agent import SimpleMemAgent
 from env.constants import RISCV_LENGTH, SYSTEM_MEM_ADDR, MEM_ADDR_SIZE
 import random
+from cocotb.types import LogicArray, Logic
+from cocotb.types.range import Range
 
 from env.Reg import Reg
 from env.alu_pkg import AluOps
@@ -45,6 +47,13 @@ def getAluOps(instr :RiscVInstruction)-> AluOps:
         case "SRAI":
             return AluOps.SRA
     return AluOps.ADD
+    
+def convertLogicArrayToSignedInt(val :LogicArray):
+    if val[31] == Logic('1'):
+        val = LogicArray(val[31:0].integer - 1, Range(31, 'downto', 0))
+        val = ~val
+        return - int(val[31:0].integer)
+    return int(val[31:0].integer)
 
 
 class SetupRISCVInstructionTesting(ABC):
@@ -467,3 +476,99 @@ class SetupJumpInstructionTesting(SetupRISCVInstructionTesting):
     @property
     def incorrectOutput(self):
         return f"0x{self.resultReg.val:08X} @0x{f'{self.nextPc:08X}' if self.nextPc is not None else 'deadbeef'}"
+
+class SetupBranchInstructionTesting(SetupRISCVInstructionTesting):
+
+    def __init__(self, instrType: RiscVInstruction) -> None:
+        super().__init__(instrType)
+        self.__writeReg :list = None
+        self.nextPc :int = None
+
+
+    def randomize(self, unusable_register_fifo, fifo_size):
+        self.writeReg = Reg(index=self.instrType.rs1, value=random.getrandbits(32))
+        # For BEQ or BNE only, make both register have the same value
+        if (self.instrType.funct3 >> 1) == 0b00 and random.random() > 0.8:    
+            self.writeReg = Reg(index=self.instrType.rs2, value=self.writeReg[0].val)
+        else:
+            self.writeReg = Reg(index=self.instrType.rs2, value=random.getrandbits(32))
+
+    def clone(self):
+        new :SetupBranchInstructionTesting = SetupBranchInstructionTesting(self.instrType)
+        for r in self.writeReg:
+            new.writeReg = Reg(r.index, r.val)
+        return new
+    
+    def setupSystemForInstruction(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        for r in self.writeReg:
+            reg.write_reg(r.index, r.val)
+
+    def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        if hasattr(self.instrType, "rs1"):
+            val = reg.read_reg(self.instrType.rs1)
+            self.writeReg = Reg(index=self.instrType.rs1, value=val)
+        if hasattr(self.instrType, "rs2"):
+            val = reg.read_reg(self.instrType.rs2)
+            self.writeReg = Reg(index=self.instrType.rs2, value=val)
+    
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
+        self.nextPc = pcAddr[1]
+
+    def predictOutput(self, addr):
+        jump = False
+        rs1 = self.writeReg[0].val
+        rs2 = self.writeReg[1].val
+        if self.instrType.funct3 == 0b000: # BEQ
+            jump = rs1 == rs2
+        if self.instrType.funct3 == 0b001: # BNE
+            jump = rs1 != rs2
+        if self.instrType.funct3 == 0b100: # BLT
+            v1 = convertLogicArrayToSignedInt(LogicArray(rs1, Range(31, 'downto', 0)))
+            v2 = convertLogicArrayToSignedInt(LogicArray(rs2, Range(31, 'downto', 0)))
+            jump = v1 < v2
+        if self.instrType.funct3 == 0b101: # BGE
+            v1 = convertLogicArrayToSignedInt(LogicArray(rs1, Range(31, 'downto', 0)))
+            v2 = convertLogicArrayToSignedInt(LogicArray(rs2, Range(31, 'downto', 0)))
+            jump = v1 >= v2
+        if self.instrType.funct3 == 0b110: # BLTU
+            jump = rs1 < rs2
+        if self.instrType.funct3 == 0b111: # BGEU
+            jump = rs1 >= rs2
+        if jump:
+            self.nextPc = addr + self.instrType.signed_extended_immediate
+        else:
+            self.nextPc = addr + 8 # The instruction after the branch is taken so we move to the next instruction 
+        self.nextPc &= (1 << 32) - 1
+        if self.nextPc < 0:
+            self.nextPc += 1 << 32
+        print(f"immediate : {self.instrType.signed_extended_immediate:X} addr : {addr:X} next pc : {self.nextPc:X}")
+    
+    def __eq__(self, other) -> bool:
+        b = self.nextPc == other.nextPc
+        if len(self.writeReg) == len(other.writeReg):
+            for i in range(len(self.writeReg)):
+                b = b and (self.writeReg[i] == other.writeReg[i])
+        else:
+            b = False
+        return b
+    
+    def __str__(self) -> str:
+        s = f"@0x{f'{self.nextPc:08X}' if self.nextPc is not None else 'deadbeef'}"
+        for r in self.writeReg:
+            s += f" {r.index} = 0x{r.val:08X}"
+        return s
+
+    @property
+    def incorrectOutput(self):
+        return f"@0x{f'{self.nextPc:08X}' if self.nextPc is not None else 'deadbeef'}"
+
+    @property
+    def writeReg(self):
+        return self.__writeReg
+    
+    @writeReg.setter 
+    def writeReg(self, val :Reg):
+        try:
+            self.__writeReg.append(val)
+        except AttributeError:
+            self.__writeReg = [val]

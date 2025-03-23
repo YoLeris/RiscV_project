@@ -16,9 +16,7 @@ module riscv_decoder #(
     output  logic                   bank_wr_en,
     output  logic[XLEN-1:0]         bank_write_value,
     output  MUX_BANK_TYPE           mux_bank_wr_reg_word,
-    output  logic                   new_pc,
-    output  logic                   pc_increment,
-    output  MUX_PC_INCR_TYPE        mux_pc_increment,
+    output  MUX_PC                  mux_pc,
 
     // ALU signals
     output  logic[XLEN-1:0] alu_word_in_a,
@@ -27,9 +25,16 @@ module riscv_decoder #(
     output  MUX_ALU_TYPE    mux_alu_word_in_a,  // 1 for reg value, 0 for decoder value
     output  MUX_ALU_TYPE    mux_alu_word_in_b,  // 1 for reg value, 0 for decoder value
 
+    // CLU signals
+    output  logic[XLEN-1:0] clu_word_in_a,
+    output  logic[XLEN-1:0] clu_word_in_b,
+    output  OPCODE_CLU      clu_operation,
+    output  MUX_ALU_TYPE    mux_clu_word_in_a,
+    output  MUX_ALU_TYPE    mux_clu_word_in_b,
+    output  logic           invert_clu_result,
+
     // Jump Instruction signals
     output  logic           halt_instr_fetch,
-    output  logic           mux_jump_new_pc,
 
     // LSU
     output  logic[ADDR_WIDTH-1:0]       lsu_address,
@@ -53,11 +58,15 @@ logic [XLEN-1:0]        alu_word_in_a_nxt1,         alu_word_in_a_ff1,          
 logic [XLEN-1:0]        alu_word_in_b_nxt1,         alu_word_in_b_ff1,          alu_word_in_b_ff2,          alu_word_in_b_nxt2;
 logic                   jump_second_cycle_nxt,      jump_second_cycle_ff;
 
-logic               new_pc_nxt,            new_pc_ff;
-logic               pc_increment_nxt,      pc_increment_ff;
-MUX_PC_INCR_TYPE    mux_pc_increment_nxt,  mux_pc_increment_ff;
-// logic               halt_instr_fetch_nxt;
-logic               mux_jump_new_pc_nxt;
+MUX_PC      mux_pc_nxt,  mux_pc_ff;
+
+// CLU logic
+OPCODE_CLU              clu_operation_nxt,         clu_operation_ff;
+logic [XLEN-1:0]        clu_word_in_a_nxt,         clu_word_in_a_ff;
+logic [XLEN-1:0]        clu_word_in_b_nxt,         clu_word_in_b_ff;
+MUX_ALU_TYPE            mux_clu_word_in_a_nxt,     mux_clu_word_in_a_ff;
+MUX_ALU_TYPE            mux_clu_word_in_b_nxt,     mux_clu_word_in_b_ff;
+logic                   invert_clu_result_nxt,     invert_clu_result_ff;
 
 // LSU logic
 logic[ADDR_WIDTH-1:0]       lsu_address_nxt,            lsu_address_ff;
@@ -68,9 +77,7 @@ logic                       mux_lsu_write_data_nxt,     mux_lsu_write_data_ff;
 logic                       lsu_start_transaction_nxt,  lsu_start_transaction_ff;
 logic                       mux_lsu_use_addr_adder_nxt, mux_lsu_use_addr_adder_ff;
 
-assign new_pc = new_pc_ff;
-assign pc_increment = pc_increment_ff;
-assign mux_pc_increment = mux_pc_increment_ff;
+assign mux_pc = mux_pc_ff;
 
 // Bank register
 assign bank_wr_reg_index = bank_wr_reg_index_ff2;
@@ -81,6 +88,14 @@ assign mux_alu_word_in_a = mux_alu_word_in_a_ff1;
 assign mux_alu_word_in_b = mux_alu_word_in_b_ff1;
 assign alu_word_in_a = alu_word_in_a_ff1;
 assign alu_word_in_b = alu_word_in_b_ff1;
+
+// CLU 
+assign clu_operation = clu_operation_ff;
+assign clu_word_in_a = clu_word_in_a_ff;
+assign clu_word_in_b = clu_word_in_b_ff;
+assign mux_clu_word_in_a = mux_clu_word_in_a_ff;
+assign mux_clu_word_in_b = mux_clu_word_in_b_ff;
+assign invert_clu_result = invert_clu_result_ff;
 
 // LSU
 assign lsu_address            = lsu_address_ff;
@@ -95,9 +110,7 @@ assign mux_lsu_use_addr_adder = mux_lsu_use_addr_adder_ff;
 
 always_ff @( posedge clk, rst ) begin
     if (rst) begin
-        new_pc_ff <= '0;
-        pc_increment_ff <= '0;
-        mux_pc_increment_ff <= INSTR_FETCH;
+        mux_pc_ff <= NORMAL;
         bank_wr_reg_index_ff1 <= 0;
         bank_wr_reg_index_ff2 <= 0;
         bank_wr_en_ff1 <= 0;
@@ -114,7 +127,14 @@ always_ff @( posedge clk, rst ) begin
         alu_operation_ff2 <= ADD;
         mux_alu_word_in_a_ff2 <= IMM_VAL;
         mux_alu_word_in_b_ff2 <= IMM_VAL;
-        // halt_instr_fetch <= 0;
+
+        // CLU
+        clu_operation_ff <= NOCMP;
+        clu_word_in_a_ff <= '0;
+        clu_word_in_b_ff <= '0;
+        mux_clu_word_in_a_ff <= IMM_VAL;
+        mux_clu_word_in_b_ff <= IMM_VAL;
+        invert_clu_result_ff <= '0;
 
         // LSU
         lsu_address_ff              <= 0;
@@ -127,12 +147,9 @@ always_ff @( posedge clk, rst ) begin
 
         // Decoder internal control signal
         jump_second_cycle_ff <= 0;
-        mux_jump_new_pc <= '0;
     end
     else begin
-        new_pc_ff <= new_pc_nxt;
-        pc_increment_ff <= pc_increment_nxt;
-        mux_pc_increment_ff <= mux_pc_increment_nxt;
+        mux_pc_ff <= mux_pc_nxt;
         bank_wr_reg_index_ff1 <= bank_wr_reg_index_nxt;
         bank_wr_reg_index_ff2 <= bank_wr_reg_index_ff1;
         bank_wr_en_ff1 <= bank_wr_en_nxt;
@@ -149,7 +166,14 @@ always_ff @( posedge clk, rst ) begin
         alu_operation_ff1 <= jump_second_cycle_ff ? alu_operation_ff2 : alu_operation_nxt1;
         mux_alu_word_in_a_ff1 <= jump_second_cycle_ff ? mux_alu_word_in_a_ff2 : mux_alu_word_in_a_nxt1;
         mux_alu_word_in_b_ff1 <= jump_second_cycle_ff ? mux_alu_word_in_b_ff2 : mux_alu_word_in_b_nxt1;
-        // halt_instr_fetch <= halt_instr_fetch_nxt;
+
+        // CLU
+        clu_operation_ff <= clu_operation_nxt;
+        clu_word_in_a_ff <= clu_word_in_a_nxt;
+        clu_word_in_b_ff <= clu_word_in_b_nxt;
+        mux_clu_word_in_a_ff <= mux_clu_word_in_a_nxt;
+        mux_clu_word_in_b_ff <= mux_clu_word_in_b_nxt;
+        invert_clu_result_ff <= invert_clu_result_nxt;
 
         // LSU
         lsu_address_ff           <= lsu_address_nxt;
@@ -162,7 +186,6 @@ always_ff @( posedge clk, rst ) begin
 
         // Decoder internal control signal
         jump_second_cycle_ff <= jump_second_cycle_nxt;
-        mux_jump_new_pc <= mux_jump_new_pc_nxt;
     end
 end
 
@@ -170,6 +193,7 @@ logic [6:0] opcode, funct7;
 logic [2:0] funct3;
 logic [LOG2_XLEN-1:0] rd, rs1, rs2, shamt;
 logic [11:0] imm12;
+logic [12:0] imm13;
 logic [20:0] imm21;
 
 always_comb begin : instr_type_decode
@@ -182,6 +206,7 @@ always_comb begin : instr_type_decode
         7'b0100011: instr_type = S; // Store instruction
         7'b1101111: instr_type = J; // JAL instruction
         7'b1100111: instr_type = I; // JALR instruction
+        7'b1100011: instr_type = B; // BRANCH instruction
         default: instr_type = NONE; 
     endcase
 end
@@ -193,6 +218,7 @@ always_comb begin : instr_param_decode
     rs2 = '0;
     funct7 = '0; 
     imm12 = '0;
+    imm13 = '0;
     imm21 = '0;
     shamt = '0;
     case (instr_type)
@@ -229,18 +255,27 @@ always_comb begin : instr_param_decode
             imm21[19:12] = instruction[19:12];
             imm21[20] = instruction[31];
         end
+        B: begin
+            funct3 = instruction[14:12];
+            rs1 = instruction[19:15];
+            rs2 = instruction[24:20];
+            imm13[4:1] = instruction[11:8];
+            imm13[10:5] = instruction[30:25];
+            imm13[11] = instruction[7];
+            imm13[12]= instruction[31];
+        end
     endcase
 end
 
 always_comb begin : instr_decode
     logic error_instruction_decoding; // Use to see if the instruction was correctly decoded in this block
     logic [XLEN-1:0] alu_word_in_b_temp;
-    logic jbu_op;
+    logic jump_op;
+    OPCODE_CLU branch_op;
     error_instruction_decoding = '0;
 
-    mux_pc_increment_nxt = INSTR_FETCH;
+    mux_pc_nxt = NORMAL;
     halt_instr_fetch = '0;
-    // halt_instr_fetch_nxt = '0;
 
     alu_operation_nxt1 = NOP;   // Just to have less chance to produce something else than 0
     alu_word_in_a_nxt1 = '0;
@@ -259,6 +294,14 @@ always_comb begin : instr_decode
     bank_wr_en_nxt = '0;
     alu_word_in_b_temp = {{20{imm12[11]}}, imm12};
     mux_bank_wr_reg_word_nxt = DECODER_VAL;
+    
+    // CLU
+    clu_operation_nxt = NOCMP;
+    clu_word_in_a_nxt = '0;
+    clu_word_in_b_nxt = '0;
+    mux_clu_word_in_a_nxt = IMM_VAL;
+    mux_clu_word_in_b_nxt = IMM_VAL;
+    invert_clu_result_nxt = '0;
 
     // LSU
     lsu_address_nxt           = '0;
@@ -270,22 +313,30 @@ always_comb begin : instr_decode
     mux_lsu_use_addr_adder_nxt= '0;
 
     // Jump operation
-    jbu_op = '0;
+    jump_op = '0;
     jump_second_cycle_nxt = '0;
-    mux_jump_new_pc_nxt = '0;
-    new_pc_nxt = '0;
+
+    // Branch operation
+    branch_op = NOCMP;
 
     case ({opcode, funct3, funct7}) 
         {7'b1101111,3'b000, 7'd0}: begin    // JAL
-            jbu_op = '1;
+            jump_op = '1;
             alu_word_in_b_temp = {{11{imm21[20]}}, imm21};
             alu_word_in_a_nxt1 = instr_pc;
             mux_alu_word_in_a_nxt1 = IMM_VAL;
         end
         {7'b1100111,3'b000, 7'd0}: begin    // JALR
-            jbu_op = '1;
+            jump_op = '1;
             mux_alu_word_in_a_nxt1 = REG_VAL;
             bank_rd_reg1_index = rs1;
+        end
+        {7'b1100011,3'b000, 7'd0}: begin    // BEQ
+            branch_op = EQ;
+        end
+        {7'b1100011,3'b001, 7'd0}: begin    // BNE
+            branch_op = EQ;
+            invert_clu_result_nxt = '1;
         end
         {7'b0110011,3'b000, 7'd0}: begin    // ADD
             alu_operation_nxt1 = ADD;
@@ -365,9 +416,6 @@ always_comb begin : instr_decode
             lsu_start_transaction_nxt = '1;
             lsu_bytes_copied_nxt = 2'b01;
         end
-        default: begin
-            error_instruction_decoding = '1;
-        end 
         {7'b0100011, 3'b010, 7'd0}: begin   // SW
             lsu_write_op_nxt = '1;
             lsu_sign_extension_nxt = '1;
@@ -386,6 +434,9 @@ always_comb begin : instr_decode
             lsu_start_transaction_nxt = '1;
             lsu_bytes_copied_nxt = 2'b00;
         end
+        default: begin
+            error_instruction_decoding = '1;
+        end 
     endcase
 
     if (!error_instruction_decoding) begin
@@ -413,15 +464,13 @@ always_comb begin : instr_decode
                 bank_wr_reg_index_nxt = rd;                
             end
         end
-        if (jbu_op) begin
+        if (jump_op) begin
             mux_alu_word_in_b_nxt1 = IMM_VAL;
             mux_bank_wr_reg_word_nxt = EARLY_ALU_VAL;
             bank_wr_reg_index_nxt = rd;
             alu_word_in_b_nxt1 = alu_word_in_b_temp;
             alu_operation_nxt1 = ADD;
-            mux_pc_increment_nxt = DECODER;
-            pc_increment_nxt = '1;
-            new_pc_nxt = '1;
+            mux_pc_nxt = JUMP;
             jump_second_cycle_nxt = '1;
             alu_operation_nxt2 = ADD;
             alu_word_in_a_nxt2 = instr_pc;
@@ -429,9 +478,19 @@ always_comb begin : instr_decode
             mux_alu_word_in_a_nxt2 = IMM_VAL;
             mux_alu_word_in_b_nxt2 = IMM_VAL;
             halt_instr_fetch = '1;
-            // halt_instr_fetch_nxt = '1;
-            mux_jump_new_pc_nxt = '1;
-            // TODO stop instruction fetch on this cycle
+        end
+        if (branch_op != NOCMP) begin
+            mux_pc_nxt = BRANCH;
+            halt_instr_fetch = '1;
+            alu_operation_nxt1 = ADD;
+            alu_word_in_a_nxt1 = instr_pc;
+            alu_word_in_b_nxt1 = {{19{imm13[12]}}, imm13};
+
+            clu_operation_nxt = branch_op;
+            bank_rd_reg1_index = rs1;
+            bank_rd_reg2_index = rs2;
+            mux_clu_word_in_a_nxt = REG_VAL;
+            mux_clu_word_in_b_nxt = REG_VAL;            
         end
     end
 end

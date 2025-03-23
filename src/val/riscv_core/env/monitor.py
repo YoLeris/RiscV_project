@@ -8,6 +8,7 @@ from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_s import S_typeRiscVInstruction
 from sequence.riscv_instruction_j import J_typeRiscVInstruction
+from sequence.riscv_instruction_b import B_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
 from sequence.riscv_instruction_seq_item import available_RVinstr
 from sequence.riscv_instruction_seq_item import RiscVInstructionSeqItem
@@ -54,7 +55,7 @@ def setInstrDict():
                 print(instrDict)
                 print(instr)
                 raise e
-        elif isinstance(i, I_typeRiscVInstruction) or isinstance(i, S_typeRiscVInstruction):
+        elif isinstance(i, I_typeRiscVInstruction) or isinstance(i, S_typeRiscVInstruction) or isinstance(i, B_typeRiscVInstruction):
             try:
                 instrDict[i.opcode][i.funct3] = instr
             except KeyError:

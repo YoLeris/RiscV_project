@@ -35,14 +35,23 @@ logic                   instr_fetch_change_pc;
 logic[XLEN-1:0]         instr_fetch_new_pc_value;
 logic                   halt_instr_fetch;
 logic[ADDR_WIDTH-1:0]   lsu_imm_address;
-logic                   decoder_pc_increment;
-MUX_PC_INCR_TYPE        mux_pc_increment;
-logic                   mux_jump_new_pc;
+MUX_PC                  mux_pc;
+OPCODE_CLU              clu_operation;
+logic[XLEN-1:0]         clu_word_in_a_dec;
+logic[XLEN-1:0]         clu_word_in_b_dec;
+MUX_ALU_TYPE            mux_clu_word_in_a;
+MUX_ALU_TYPE            mux_clu_word_in_b;
 
 // ALU
 logic[XLEN-1:0] alu_word_output, temp_alu_word_output;
 logic[XLEN-1:0] word_in_a;
 logic[XLEN-1:0] word_in_b;
+
+// CLU
+logic clu_word_output, temp_clu_word_output;
+logic[XLEN-1:0] clu_word_in_a;
+logic[XLEN-1:0] clu_word_in_b;
+logic invert_clu_result;
 
 // Bank register
 logic[XLEN-1:0] bank_rd_reg1_word;
@@ -102,11 +111,29 @@ always_comb begin
     endcase
 end
 
+// Multiplexer for CLU input
+always_comb begin
+    unique case (mux_clu_word_in_a)
+        IMM_VAL: clu_word_in_a = clu_word_in_a_dec;
+        REG_VAL: clu_word_in_a = bank_rd_reg1_word;
+        default: clu_word_in_a = '0;
+    endcase
+end
+
+always_comb begin
+    unique case (mux_clu_word_in_b)
+        IMM_VAL: clu_word_in_b = clu_word_in_b_dec;
+        REG_VAL: clu_word_in_b = bank_rd_reg2_word;
+        default: clu_word_in_b = '0;
+    endcase
+end
+
 // Multiplexer for bank register write value
 always_comb begin
     unique case (mux_bank_wr_reg_word)
         DECODER_VAL: bank_wr_reg_word = '0;
         ALU_VAL: bank_wr_reg_word = alu_word_output;
+        CLU_VAL: bank_wr_reg_word = {31'h0, clu_word_output};
         LSU_VAL: bank_wr_reg_word = lsu_read_data;
         EARLY_ALU_VAL: bank_wr_reg_word =  temp_alu_word_output;
         default: bank_wr_reg_word = '0;
@@ -120,10 +147,44 @@ assign lsu_address = mux_lsu_use_addr_adder ? lsu_imm_address + bank_rd_reg1_wor
 // LSU Write data selection
 assign lsu_write_data = mux_lsu_write_data ? bank_rd_reg2_word : '0;
 
-// PC logic
-assign pc_increment = mux_pc_increment ? decoder_pc_increment : instr_fetch_pc_increment;
-assign new_pc_value = new_pc ? temp_alu_word_output : '0;
-assign next_pc = mux_jump_new_pc ? temp_alu_word_output : pc;
+// Multiplexer for next PC value
+always_comb begin
+    unique case (mux_pc)
+        NORMAL: begin 
+            next_pc = pc;
+            new_pc = '0;
+            new_pc_value = '0;
+            pc_increment = instr_fetch_pc_increment;
+        end
+        JUMP: begin 
+            next_pc = temp_alu_word_output;
+            new_pc = '1;
+            new_pc_value = temp_alu_word_output;
+            pc_increment = '1;
+        end
+        BRANCH: begin
+            if (invert_clu_result ^ temp_clu_word_output) begin
+                next_pc = temp_alu_word_output;
+                new_pc = '1;
+                new_pc_value = temp_alu_word_output;
+                pc_increment = '1;
+            end
+            else begin
+                next_pc = pc;
+                new_pc = '0;
+                new_pc_value = '0;
+                pc_increment = instr_fetch_pc_increment;                
+            end
+        end
+        default: begin
+            next_pc = '0;
+            new_pc = '0;
+            new_pc_value = '0;
+            pc_increment = '0;  
+            // TODO Trigger a violation
+        end
+    endcase
+end
 
 instructor_fetch instructor_fetch (
     .clk(clk),
@@ -170,6 +231,23 @@ always_ff @( posedge clk, rst ) begin
     end
 end
 
+CLU clu (
+    .word_in_a(clu_word_in_a),
+    .word_in_b(clu_word_in_b),
+    .operation(clu_operation),
+    .word_output(temp_clu_word_output)
+);
+
+// ALU Synchronisation with the clock
+always_ff @( posedge clk, rst ) begin
+    if (rst) begin
+        clu_word_output <= 0;
+    end
+    else begin
+        clu_word_output <= invert_clu_result ^ temp_clu_word_output;
+    end
+end
+
 LSU lsu (
     .clk(clk),
     .rst(rst),
@@ -198,15 +276,18 @@ riscv_decoder decoder (
     .bank_write_value(bank_wr_value),
     .bank_wr_en(bank_wr_en),
     .mux_bank_wr_reg_word(mux_bank_wr_reg_word),
-    .new_pc(new_pc),
-    .mux_pc_increment(mux_pc_increment),
-    .pc_increment(decoder_pc_increment),
-    .mux_jump_new_pc(mux_jump_new_pc),
+    .mux_pc(mux_pc),
     .alu_word_in_a(alu_word_in_a),
     .alu_word_in_b(alu_word_in_b),
     .alu_operation(alu_operation),
     .mux_alu_word_in_a(mux_alu_word_in_a),
     .mux_alu_word_in_b(mux_alu_word_in_b),
+    .clu_word_in_a(clu_word_in_a_dec),
+    .clu_word_in_b(clu_word_in_b_dec),
+    .clu_operation(clu_operation),
+    .mux_clu_word_in_a(mux_clu_word_in_a),
+    .mux_clu_word_in_b(mux_clu_word_in_b),
+    .invert_clu_result(invert_clu_result),
     .halt_instr_fetch(halt_instr_fetch),
     .lsu_address(lsu_imm_address),
     .lsu_bytes_copied(lsu_bytes_copied),

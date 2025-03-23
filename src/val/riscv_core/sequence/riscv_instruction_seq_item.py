@@ -1,13 +1,14 @@
 from pyuvm import *
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting, SetupJumpInstructionTesting
+from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting, SetupJumpInstructionTesting, SetupBranchInstructionTesting
 from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
 from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU, LH, LB, JALR
 from sequence.riscv_instruction_s import SW, SH, SB
 from sequence.riscv_instruction_j import JAL
+from sequence.riscv_instruction_b import BEQ, BNE
 
 
-available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW, JAL, JALR)
+available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW, JAL, JALR, BEQ, BNE)
 
 setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SUB : SetupALUInstructionTesting, 
@@ -33,7 +34,9 @@ setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      SH : SetupStoreInstructionTesting,
                      SW : SetupStoreInstructionTesting,
                      JAL : SetupJumpInstructionTesting,
-                     JALR : SetupJumpInstructionTesting}
+                     JALR : SetupJumpInstructionTesting,
+                     BEQ : SetupBranchInstructionTesting,
+                     BNE : SetupBranchInstructionTesting}
 
 
 
