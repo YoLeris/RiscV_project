@@ -1,8 +1,15 @@
 import enum
 from pyuvm import *
-from cocotb.types import LogicArray
+from cocotb.types import LogicArray, Logic
 from cocotb.types.range import Range
 import random
+    
+def convertLogicArrayToSignedInt(val :LogicArray):
+    if val[31] == Logic('1'):
+        val = LogicArray(val[31:0].integer - 1, Range(31, 'downto', 0))
+        val = ~val
+        return - int(val[31:0].integer)
+    return int(val[31:0].integer)
 
 
 @enum.unique
@@ -16,6 +23,8 @@ class AluOps(enum.IntEnum):
     SLL = 5
     SRL = 6
     SRA = 7
+    SLT = 8
+    SLTU = 9
     
 
 class AluSeqItem(uvm_sequence_item):
@@ -58,6 +67,13 @@ def alu_prediction(tr :AluSeqItem):
         val = tr.word_a | tr.word_b
     if tr.operation == AluOps.XOR:
         val = tr.word_a ^ tr.word_b
+    if tr.operation == AluOps.SLT:
+        a = convertLogicArrayToSignedInt(LogicArray(tr.word_a, Range(31, 'downto', 0)))
+        b = convertLogicArrayToSignedInt(LogicArray(tr.word_b, Range(31, 'downto', 0)))
+        if a < b:
+            val = 1
+    if tr.operation == AluOps.SLTU:
+        val = tr.word_a < tr.word_b
     expected = LogicArray(val, Range(32, 'downto', 0))
     if tr.operation == AluOps.SLL:
         expected[31:shift_value] = shift_word[31-shift_value:0]

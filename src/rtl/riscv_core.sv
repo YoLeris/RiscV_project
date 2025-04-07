@@ -131,7 +131,7 @@ end
 // Multiplexer for bank register write value
 always_comb begin
     unique case (mux_bank_wr_reg_word)
-        DECODER_VAL: bank_wr_reg_word = '0;
+        DECODER_VAL: bank_wr_reg_word = bank_wr_value;
         ALU_VAL: bank_wr_reg_word = alu_word_output;
         CLU_VAL: bank_wr_reg_word = {31'h0, clu_word_output};
         LSU_VAL: bank_wr_reg_word = lsu_read_data;
@@ -273,7 +273,7 @@ riscv_decoder decoder (
     .bank_rd_reg1_index(bank_rd_reg1_index),
     .bank_rd_reg2_index(bank_rd_reg2_index),
     .bank_wr_reg_index(bank_wr_reg_index),
-    .bank_write_value(bank_wr_value),
+    .bank_wr_value(bank_wr_value),
     .bank_wr_en(bank_wr_en),
     .mux_bank_wr_reg_word(mux_bank_wr_reg_word),
     .mux_pc(mux_pc),

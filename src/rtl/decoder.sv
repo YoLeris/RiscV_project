@@ -14,7 +14,7 @@ module riscv_decoder #(
     output  logic [LOG2_XLEN-1:0]   bank_rd_reg2_index,
     output  logic [LOG2_XLEN-1:0]   bank_wr_reg_index,
     output  logic                   bank_wr_en,
-    output  logic[XLEN-1:0]         bank_write_value,
+    output  logic[XLEN-1:0]         bank_wr_value,
     output  MUX_BANK_TYPE           mux_bank_wr_reg_word,
     output  MUX_PC                  mux_pc,
 
@@ -49,6 +49,7 @@ module riscv_decoder #(
 RISCV_INSTR_TYPE instr_type;
 
 logic[LOG2_XLEN-1:0]    bank_wr_reg_index_nxt,      bank_wr_reg_index_ff1,      bank_wr_reg_index_ff2;
+logic[XLEN-1:0]         bank_wr_value_nxt,          bank_wr_value_ff1,          bank_wr_value_ff2;
 logic                   bank_wr_en_nxt,             bank_wr_en_ff1,             bank_wr_en_ff2;
 MUX_BANK_TYPE           mux_bank_wr_reg_word_nxt,   mux_bank_wr_reg_word_ff1,   mux_bank_wr_reg_word_ff2;
 MUX_ALU_TYPE            mux_alu_word_in_a_nxt1,     mux_alu_word_in_a_ff1,      mux_alu_word_in_a_ff2,      mux_alu_word_in_a_nxt2;
@@ -81,6 +82,7 @@ assign mux_pc = mux_pc_ff;
 
 // Bank register
 assign bank_wr_reg_index = bank_wr_reg_index_ff2;
+assign bank_wr_value = bank_wr_value_ff2;
 assign bank_wr_en = bank_wr_en_ff2;
 assign mux_bank_wr_reg_word = mux_bank_wr_reg_word_ff2;
 assign alu_operation = alu_operation_ff1;
@@ -113,6 +115,8 @@ always_ff @( posedge clk, rst ) begin
         mux_pc_ff <= NORMAL;
         bank_wr_reg_index_ff1 <= 0;
         bank_wr_reg_index_ff2 <= 0;
+        bank_wr_value_ff1 <= 0;
+        bank_wr_value_ff2 <= 0;
         bank_wr_en_ff1 <= 0;
         bank_wr_en_ff2 <= 0;
         mux_bank_wr_reg_word_ff1 <= DECODER_VAL;
@@ -152,6 +156,8 @@ always_ff @( posedge clk, rst ) begin
         mux_pc_ff <= mux_pc_nxt;
         bank_wr_reg_index_ff1 <= bank_wr_reg_index_nxt;
         bank_wr_reg_index_ff2 <= bank_wr_reg_index_ff1;
+        bank_wr_value_ff1 <= bank_wr_value_nxt;
+        bank_wr_value_ff2 <= bank_wr_value_ff1;
         bank_wr_en_ff1 <= bank_wr_en_nxt;
         bank_wr_en_ff2 <= bank_wr_en_ff1;
         mux_bank_wr_reg_word_ff1 <= mux_bank_wr_reg_word_nxt;
@@ -195,11 +201,14 @@ logic [LOG2_XLEN-1:0] rd, rs1, rs2, shamt;
 logic [11:0] imm12;
 logic [12:0] imm13;
 logic [20:0] imm21;
+logic [31:0] imm32;
 
 always_comb begin : instr_type_decode
     opcode = instruction[6:0];
     instr_type = NONE;
     unique case (opcode)
+        7'b0110111: instr_type = U; // LUI instruction
+        7'b0010111: instr_type = U; // AUIPC instruction
         7'b0110011: instr_type = R;
         7'b0010011: instr_type = (instruction[13:12] == 2'b01) ? I_SHIFT : I; 
         7'b0000011: instr_type = I; // Load instruction
@@ -220,6 +229,7 @@ always_comb begin : instr_param_decode
     imm12 = '0;
     imm13 = '0;
     imm21 = '0;
+    imm32 = '0;
     shamt = '0;
     case (instr_type)
         R: begin
@@ -248,6 +258,10 @@ always_comb begin : instr_param_decode
             rs2 = instruction[24:20];
             imm12 = {5'b0, instruction[31:25]} << 5 | {7'b0, instruction[11:7]};            
         end
+        U: begin
+            rd = instruction[11:7];
+            imm32[31:12] = instruction[31:12];
+        end
         J: begin
             rd = instruction[11:7];
             imm21[10:1] = instruction[30:21];
@@ -271,6 +285,7 @@ always_comb begin : instr_decode
     logic error_instruction_decoding; // Use to see if the instruction was correctly decoded in this block
     logic [XLEN-1:0] alu_word_in_b_temp;
     logic jump_op;
+    logic auipc;
     OPCODE_CLU branch_op;
     error_instruction_decoding = '0;
 
@@ -291,9 +306,12 @@ always_comb begin : instr_decode
     bank_rd_reg1_index = 0;
     bank_rd_reg2_index = 0;
     bank_wr_reg_index_nxt = 0;
+    bank_wr_value_nxt = '0;
     bank_wr_en_nxt = '0;
     alu_word_in_b_temp = {{20{imm12[11]}}, imm12};
     mux_bank_wr_reg_word_nxt = DECODER_VAL;
+
+    auipc = '0;
     
     // CLU
     clu_operation_nxt = NOCMP;
@@ -320,6 +338,23 @@ always_comb begin : instr_decode
     branch_op = NOCMP;
 
     case ({opcode, funct3, funct7}) 
+        {7'b0110111,3'b000, 7'd0}: begin    // LUI
+            bank_wr_value_nxt = imm32;
+            mux_bank_wr_reg_word_nxt = DECODER_VAL;
+            bank_wr_reg_index_nxt = rd;
+            bank_wr_en_nxt = '1;
+        end
+        {7'b0010111,3'b000, 7'd0}: begin    // AUIPC
+            alu_operation_nxt1 = ADD;
+            alu_word_in_a_nxt1 = instr_pc;
+            mux_alu_word_in_a_nxt1 = IMM_VAL;
+            alu_word_in_b_nxt1 = imm32;
+            mux_alu_word_in_b_nxt1 = IMM_VAL;
+            mux_bank_wr_reg_word_nxt = ALU_VAL;
+            bank_wr_reg_index_nxt = rd;
+            bank_wr_en_nxt = '1;
+            auipc = '1;
+        end
         {7'b1101111,3'b000, 7'd0}: begin    // JAL
             jump_op = '1;
             alu_word_in_b_temp = {{11{imm21[20]}}, imm21};
@@ -338,6 +373,18 @@ always_comb begin : instr_decode
             branch_op = EQ;
             invert_clu_result_nxt = '1;
         end
+        {7'b1100011,3'b100, 7'd0}: begin    // BLT
+            branch_op = SLT;
+        end
+        {7'b1100011,3'b110, 7'd0}: begin    // BLTU
+            branch_op = SLTU;
+        end
+        {7'b1100011,3'b101, 7'd0}: begin    // BGE
+            branch_op = GE;
+        end
+        {7'b1100011,3'b111, 7'd0}: begin    // BGEU
+            branch_op = GEU;
+        end
         {7'b0110011,3'b000, 7'd0}: begin    // ADD
             alu_operation_nxt1 = ADD;
         end
@@ -346,6 +393,12 @@ always_comb begin : instr_decode
         end
         {7'b0110011, 3'b001, 7'd0}: begin    // SLL
             alu_operation_nxt1 = SLL;
+        end
+        {7'b0110011, 3'b010, 7'd0}: begin    // SLT
+            clu_operation_nxt = SLT;
+        end
+        {7'b0110011, 3'b011, 7'd0}: begin    // SLTU
+            clu_operation_nxt = SLTU;
         end
         {7'b0110011, 3'b100, 7'd0}: begin    // XOR
             alu_operation_nxt1 = XOR;
@@ -364,6 +417,12 @@ always_comb begin : instr_decode
         end
         {7'b0010011, 3'b000, 7'd0}: begin    // ADDI
             alu_operation_nxt1 = ADD;
+        end
+        {7'b0010011, 3'b010, 7'd0}: begin    // SLTI
+            clu_operation_nxt = SLT;
+        end
+        {7'b0010011, 3'b011, 7'd0}: begin    // SLTIU
+            clu_operation_nxt = SLTU;
         end
         {7'b0010011, 3'b100, 7'd0}: begin    // XORI
             alu_operation_nxt1 = XOR;
@@ -441,14 +500,17 @@ always_comb begin : instr_decode
 
     if (!error_instruction_decoding) begin
         bank_wr_en_nxt = '1;
-        if (alu_operation_nxt1 != NOP) begin
+        if (!auipc && (alu_operation_nxt1 != NOP || clu_operation_nxt != NOCMP)) begin
             bank_rd_reg1_index = rs1;
             bank_rd_reg2_index = (instr_type == R) ? rs2 : '0;
             bank_wr_reg_index_nxt = rd;
-            mux_bank_wr_reg_word_nxt = ALU_VAL;
-            mux_alu_word_in_a_nxt1 = REG_VAL;
-            mux_alu_word_in_b_nxt1 = (instr_type == R) ? REG_VAL : IMM_VAL;
-            alu_word_in_b_nxt1 = alu_word_in_b_temp;
+            mux_bank_wr_reg_word_nxt = (alu_operation_nxt1 != NOP) ? ALU_VAL : CLU_VAL;
+            mux_alu_word_in_a_nxt1 = (alu_operation_nxt1 != NOP) ? REG_VAL : IMM_VAL;
+            mux_alu_word_in_b_nxt1 = ((alu_operation_nxt1 != NOP) && (instr_type == R)) ? REG_VAL : IMM_VAL;
+            alu_word_in_b_nxt1 = (alu_operation_nxt1 != NOP) ? alu_word_in_b_temp : '0;
+            mux_clu_word_in_a_nxt = (clu_operation_nxt != NOCMP) ? REG_VAL : IMM_VAL;
+            mux_clu_word_in_b_nxt = ((clu_operation_nxt != NOCMP) && (instr_type == R)) ? REG_VAL : IMM_VAL;
+            clu_word_in_b_nxt = (clu_operation_nxt != NOCMP) ? alu_word_in_b_temp : '0;
         end
         if (lsu_start_transaction_nxt) begin
             bank_rd_reg1_index = rs1;

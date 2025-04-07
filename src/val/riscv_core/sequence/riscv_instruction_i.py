@@ -109,6 +109,14 @@ class ADDI(I_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="ADDI", opcode = 0b0010011, funct3 = 0b000)
 
+class SLTI(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SLTI", opcode = 0b0010011, funct3 = 0b010)
+
+class SLTIU(I_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SLTIU", opcode = 0b0010011, funct3 = 0b011)
+
 class XORI(I_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="XORI", opcode = 0b0010011, funct3 = 0b100)

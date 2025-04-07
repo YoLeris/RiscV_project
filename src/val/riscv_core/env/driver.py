@@ -52,7 +52,7 @@ class Driver(uvm_driver):
 
 
     async def run_phase(self):
-        self.set_logging_level_hier(DEBUG)
+        # self.set_logging_level_hier(DEBUG)
         self.dut.new_pc_addr.value = 0
         self.dut.load_pc.value = 0
         await FallingEdge(self.dut.rst)

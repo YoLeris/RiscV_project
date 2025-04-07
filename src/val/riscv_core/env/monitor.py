@@ -8,6 +8,7 @@ from sequence.riscv_instruction_r import R_typeRiscVInstruction
 from sequence.riscv_instruction_i import I_typeRiscVInstruction, I_SHIFT_typeRiscVInstruction
 from sequence.riscv_instruction_s import S_typeRiscVInstruction
 from sequence.riscv_instruction_j import J_typeRiscVInstruction
+from sequence.riscv_instruction_u import U_typeRiscVInstruction
 from sequence.riscv_instruction_b import B_typeRiscVInstruction
 from sequence.riscv_instruction_base import RiscVInstruction
 from sequence.riscv_instruction_seq_item import available_RVinstr
@@ -62,7 +63,7 @@ def setInstrDict():
                 if not i.opcode in instrDict:
                     instrDict[i.opcode] = {"funct": getFunct3}
                 instrDict[i.opcode][i.funct3] = instr
-        elif isinstance(i, J_typeRiscVInstruction):
+        elif isinstance(i, J_typeRiscVInstruction) or isinstance(i, U_typeRiscVInstruction):
             instrDict[i.opcode] = instr
 
 
@@ -125,7 +126,7 @@ class Monitor(uvm_component):
         instrClass = findInstructionClass(instrVal)
         instr = instrClass()
         instr.instruction_value = int(instrVal)
-        self.logger.info(f"sampleInstruction({addr}) : Instruction detected : {instr}")
+        self.logger.debug(f"sampleInstruction({addr}) : Instruction detected : {instr}")
         tr :RiscVInstructionSeqItem = RiscVInstructionSeqItem("mon_tr", instr)
         tr.addr = addr
         tr.instrTesting.sampleInput(self.reg, self.mem)
@@ -142,7 +143,7 @@ class Monitor(uvm_component):
         # Wait for output of the register/writeback stage
         await self.clk.WaitOutputSamplingTime()
         tr.instrTesting.sampleOutput(self.reg, self.mem, next_addr)
-        self.logger.info(f"sampleInstruction({addr}) : {next_addr}")
+        self.logger.debug(f"sampleInstruction({addr}) : {next_addr}")
 
         self.ap.write(tr)
         self.logger.info(f"sampleInstruction({addr}) : Transaction sampled : {tr}")
@@ -166,7 +167,7 @@ class Monitor(uvm_component):
             htrans = self.dut.i_bus_htrans
             await self.clk.WaitInputSamplingTime()
             hreadyout = self.dut.i_bus_hreadyout.value
-            self.logger.info(f"hreadyout = {hreadyout} htrans = {htrans}")
+            self.logger.debug(f"hreadyout = {hreadyout} htrans = {htrans}")
             # Monitor does not care about hready as the risc will always map it to the hreadyout value.
             if hreadyout == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
                 cocotb.start_soon(self.sampleInstruction(haddr))

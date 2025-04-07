@@ -100,3 +100,19 @@ class BEQ(B_typeRiscVInstruction):
 class BNE(B_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="BNE", opcode = 0b1100011, funct3 = 0b001)
+
+class BLT(B_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="BLT", opcode = 0b1100011, funct3 = 0b100)
+
+class BLTU(B_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="BLTU", opcode = 0b1100011, funct3 = 0b110)
+
+class BGE(B_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="BGE", opcode = 0b1100011, funct3 = 0b101)
+
+class BGEU(B_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="BGEU", opcode = 0b1100011, funct3 = 0b111)

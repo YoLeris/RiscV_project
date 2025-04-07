@@ -46,6 +46,14 @@ def getAluOps(instr :RiscVInstruction)-> AluOps:
             return AluOps.SRL
         case "SRAI":
             return AluOps.SRA
+        case "SLT":
+            return AluOps.SLT
+        case "SLTI":
+            return AluOps.SLT
+        case "SLTU":
+            return AluOps.SLTU
+        case "SLTIU":
+            return AluOps.SLTU
     return AluOps.ADD
     
 def convertLogicArrayToSignedInt(val :LogicArray):
@@ -185,6 +193,89 @@ class SetupALUInstructionTesting(SetupRISCVInstructionTesting):
             self.__writeReg.append(val)
         except AttributeError:
             self.__writeReg = [val]
+
+    @property
+    def incorrectOutput(self):
+        return f"0x{self.resultReg.val:08X}"
+    
+class SetupLUIInstructionTesting(SetupRISCVInstructionTesting):
+
+    def __init__(self, instrType: RiscVInstruction) -> None:
+        super().__init__(instrType)
+        self.resultReg :Reg = None
+
+    def randomize(self, unusable_register_fifo, fifo_size):
+        self.resultReg = Reg(index=self.instrType.rd, value=0xdeadbeef)
+        unusable_register_fifo.append(self.instrType.rd)
+        if len(unusable_register_fifo) > fifo_size:
+            unusable_register_fifo.pop(0)
+
+    def clone(self):
+        new :SetupLUIInstructionTesting = SetupLUIInstructionTesting(self.instrType)
+        new.resultReg = Reg(self.resultReg.index, self.resultReg.val)
+        return new
+    
+    def setupSystemForInstruction(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        pass
+
+    def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        pass
+    
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
+        val = reg.read_reg(self.instrType.rd)
+        self.resultReg = Reg(index=self.instrType.rd, value=val)
+    
+    def predictOutput(self, addr :int = None):
+        self.resultReg.index = self.instrType.rd
+        self.resultReg.val = self.instrType.imm if self.instrType.rd else 0        
+    
+    def __eq__(self, other) -> bool:
+        return self.resultReg == other.resultReg
+    
+    def __str__(self) -> str:
+        return f" {self.resultReg.index} = 0x{self.resultReg.val:08X}"
+
+    @property
+    def incorrectOutput(self):
+        return f"0x{self.resultReg.val:08X}"
+    
+class SetupAUIPCInstructionTesting(SetupRISCVInstructionTesting):
+
+    def __init__(self, instrType: RiscVInstruction) -> None:
+        super().__init__(instrType)
+        self.resultReg :Reg = None
+
+    def randomize(self, unusable_register_fifo, fifo_size):
+        self.resultReg = Reg(index=self.instrType.rd, value=0xdeadbeef)
+        unusable_register_fifo.append(self.instrType.rd)
+        if len(unusable_register_fifo) > fifo_size:
+            unusable_register_fifo.pop(0)
+
+    def clone(self):
+        new :SetupAUIPCInstructionTesting = SetupAUIPCInstructionTesting(self.instrType)
+        new.resultReg = Reg(self.resultReg.index, self.resultReg.val)
+        return new
+    
+    def setupSystemForInstruction(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        pass
+
+    def sampleInput(self, reg :RegisterBackdoorAgent, mem :SimpleMemAgent):
+        pass
+    
+    def sampleOutput(self, reg: RegisterBackdoorAgent, mem: SimpleMemAgent, pcAddr :list = None):
+        val = reg.read_reg(self.instrType.rd)
+        self.resultReg = Reg(index=self.instrType.rd, value=val)
+    
+    def predictOutput(self, addr :int = None):
+        self.resultReg.index = self.instrType.rd
+        print(f"predictOutput address {addr}")
+        self.resultReg.val = (self.instrType.imm + addr) if self.instrType.rd else 0        
+    
+    def __eq__(self, other) -> bool:
+        return self.resultReg == other.resultReg
+    
+    def __str__(self) -> str:
+        return f" {self.resultReg.index} = 0x{self.resultReg.val:08X}"
 
     @property
     def incorrectOutput(self):

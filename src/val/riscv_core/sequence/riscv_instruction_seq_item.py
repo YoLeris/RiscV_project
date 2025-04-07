@@ -1,24 +1,31 @@
 from pyuvm import *
 from sequence.riscv_instruction_base import RiscVInstruction
-from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting, SetupJumpInstructionTesting, SetupBranchInstructionTesting
-from sequence.riscv_instruction_r import ADD, SUB, SLL, SRL, SRA, AND, OR, XOR
-from sequence.riscv_instruction_i import ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU, LH, LB, JALR
+from sequence.riscv_instr_testing_setup import SetupRISCVInstructionTesting, SetupALUInstructionTesting, SetupLoadInstructionTesting, SetupStoreInstructionTesting, SetupJumpInstructionTesting, SetupBranchInstructionTesting, SetupLUIInstructionTesting, SetupAUIPCInstructionTesting
+from sequence.riscv_instruction_r import ADD, SLT, SLTU, SUB, SLL, SRL, SRA, AND, OR, XOR
+from sequence.riscv_instruction_i import ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, LHU, LBU, LH, LB, JALR
 from sequence.riscv_instruction_s import SW, SH, SB
 from sequence.riscv_instruction_j import JAL
-from sequence.riscv_instruction_b import BEQ, BNE
+from sequence.riscv_instruction_u import LUI, AUIPC
+from sequence.riscv_instruction_b import BEQ, BNE, BLT, BLTU, BGE, BGEU
 
 
-available_RVinstr = (ADD, SUB, SLL, SRL, SRA, AND, OR, XOR, ADDI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW, JAL, JALR, BEQ, BNE)
+available_RVinstr = (LUI, AUIPC, ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND, ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, SB, SH, SW, JAL, JALR, BEQ, BNE, BLT, BLTU, BGE, BGEU)
 
-setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
+setupRVinstr_dict = {LUI : SetupLUIInstructionTesting,
+                     AUIPC : SetupAUIPCInstructionTesting,
+                     ADD : SetupALUInstructionTesting,
                      SUB : SetupALUInstructionTesting, 
                      SLL : SetupALUInstructionTesting,
+                     SLT : SetupALUInstructionTesting,
+                     SLTU : SetupALUInstructionTesting,
                      SRL : SetupALUInstructionTesting, 
                      SRA : SetupALUInstructionTesting, 
                      AND : SetupALUInstructionTesting, 
                      OR : SetupALUInstructionTesting, 
                      XOR : SetupALUInstructionTesting, 
                      ADDI : SetupALUInstructionTesting, 
+                     SLTI : SetupALUInstructionTesting,
+                     SLTIU : SetupALUInstructionTesting,
                      XORI : SetupALUInstructionTesting, 
                      ORI : SetupALUInstructionTesting, 
                      ANDI : SetupALUInstructionTesting, 
@@ -36,7 +43,11 @@ setupRVinstr_dict = {ADD : SetupALUInstructionTesting,
                      JAL : SetupJumpInstructionTesting,
                      JALR : SetupJumpInstructionTesting,
                      BEQ : SetupBranchInstructionTesting,
-                     BNE : SetupBranchInstructionTesting}
+                     BNE : SetupBranchInstructionTesting,
+                     BLT : SetupBranchInstructionTesting,
+                     BLTU : SetupBranchInstructionTesting,
+                     BGE : SetupBranchInstructionTesting,
+                     BGEU : SetupBranchInstructionTesting}
 
 
 

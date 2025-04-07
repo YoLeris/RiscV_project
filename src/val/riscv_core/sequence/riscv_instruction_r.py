@@ -113,3 +113,11 @@ class OR(R_typeRiscVInstruction):
 class XOR(R_typeRiscVInstruction):
     def __init__(self):
         super().__init__(name="XOR", opcode = 0b0110011, funct3 = 0b100, funct7 = 0b0000000)
+        
+class SLT(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SLT", opcode = 0b0110011, funct3 = 0b010, funct7 = 0b0000000)
+        
+class SLTU(R_typeRiscVInstruction):
+    def __init__(self):
+        super().__init__(name="SLTU", opcode = 0b0110011, funct3 = 0b011, funct7 = 0b0000000)
