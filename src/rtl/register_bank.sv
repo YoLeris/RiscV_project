@@ -1,3 +1,4 @@
+// Bank register of the RISCV
 
 localparam NUM_REGISTER = 32;
 

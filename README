@@ -1,4 +1,10 @@
-Small RISC V processor
+RISC V processor implementing RV32 ISA with single core
+
+Only Support Basic RV32 ISA instruction (FENCE, ECALL and EBREAK not implemented), no exception or interruption handled at the moment.
+
+AHB bus for instruction and data, no cache at the moment.
+
+No binary loading available at the moment, only randomized instruction testing.
 
 1. Installation
 
@@ -22,4 +28,4 @@ The following target are available :
  - alu
  - lsu 
  - bank_register
- - riscv_core
+ - riscv_core : Will run randomized instruction on the riscv_core for all implemented instruction.

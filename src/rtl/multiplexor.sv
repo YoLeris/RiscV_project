@@ -1,3 +1,5 @@
+// Standard Multiplexor to handle APB bus protocol
+
 module Multiplexor #(
     ADDR_WIDTH=32,
     DATA_WIDTH=32, 

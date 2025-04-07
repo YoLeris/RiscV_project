@@ -1,6 +1,4 @@
-
-
-
+// Module that control the instruction AHB bus
 
 module instructor_fetch #(
     parameter integer XLEN = 32

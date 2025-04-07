@@ -1,3 +1,4 @@
+// AHB Interface definition
 
 interface ahb_if_manager #(
     ADDR_WIDTH=32,

@@ -1,3 +1,5 @@
+// Main module of the RISCV core
+
 module riscv_core #(
     parameter integer XLEN = 32,
     parameter integer ADDR_WIDTH=32,
@@ -5,8 +7,8 @@ module riscv_core #(
 ) (
     input   logic               clk,
     input   logic               rst,
-    input   logic[XLEN-1:0]     new_pc_addr,
-    input   logic               load_pc,
+    input   logic[XLEN-1:0]     new_pc_addr,    // Unused at the moment
+    input   logic               load_pc,        // Unused at the moment
     ahb_if_subordinate.slave    i_bus,
     ahb_if_manager.master       d_bus
 );

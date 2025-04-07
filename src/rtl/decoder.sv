@@ -1,3 +1,6 @@
+// Decoder that will control the rest of the block
+// Decode supported instruction, do nothing if instruction is not implemented
+
 module riscv_decoder #(
     parameter integer XLEN = 32,
     parameter integer ADDR_WIDTH=32,

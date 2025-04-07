@@ -1,3 +1,4 @@
+// Arithmetic Logic Unit and Comparison Logic Unit implementation
 
 module ALU #(
     parameter integer XLEN = 32,

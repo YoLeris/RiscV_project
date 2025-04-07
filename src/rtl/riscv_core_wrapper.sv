@@ -1,3 +1,5 @@
+// Wrapper around the riscv_core for the use of an interface for the bus (Verilator limitation)
+
 module riscv_core_wrapper #(
     parameter integer XLEN = 32,
     parameter integer LOG2_XLEN = 5,
@@ -8,10 +10,6 @@ module riscv_core_wrapper #(
     input   logic           rst,
     input   logic[XLEN-1:0] new_pc_addr,
     input   logic           load_pc,
-    // output  logic[XLEN-1:0] instr_fetch_addr,
-    // output  logic           fetch_instr,
-    // input   logic[XLEN-1:0] instr_fetch_value,
-    // input   logic           instr_fetch_valid,
 
     // AHB Instr Bus signals
     output  logic[ADDR_WIDTH-1:0]   i_bus_haddr,

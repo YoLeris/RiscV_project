@@ -1,5 +1,4 @@
-
-// typedef enum logic[2:0] { LB, LBU, LH, LHU, LW } OPCODE_LSU;
+// Load Store Unit responsible for data memory access
 
 module LSU #(
     parameter integer XLEN = 32,
