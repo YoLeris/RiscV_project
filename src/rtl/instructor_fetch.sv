@@ -17,7 +17,6 @@ module instructor_fetch #(
 logic end_of_reset_ff1, end_of_reset_ff2, end_of_reset = '0;
 logic second_fetch;
 logic[XLEN-1:0] previous_pc;
-HTRANS_TYPE htrans_ff, htrans_nxt;
 
 // TODO Make sure the haddr does not change when the hready signal is low if NONSEQ has started. add corresponding assertion on the tb.
 always_ff @( posedge clk, rst ) begin
@@ -38,7 +37,6 @@ always_ff @( posedge clk, rst ) begin
 end
 
 always_comb begin
-    htrans_nxt = halt_instr_fetch ? IDLE : NONSEQ;
     i_bus.hsize = 3'b010;
     i_bus.hwdata = '0;
     i_bus.hwstrb = '0;

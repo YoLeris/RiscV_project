@@ -20,6 +20,7 @@ class Driver(uvm_driver):
         self.clk :ClockAgent = None
         self.d_bus_slave_port :SlaveInterface = None
         self.i_bus_slave_port :SlaveInterface = None
+        self.passif: bool = False
 
     def connect_phase(self):
         if self.reg is None:
@@ -76,23 +77,44 @@ class Driver(uvm_driver):
             await self.d_bus_slave_port.put(tr)
 
     async def handle_ibus(self):
-        while True:
-            tr :AHBTransfer = None
-            tr = await self.i_bus_slave_port.get()
-            self.logger.debug(f"Read request received from the Slave manager {tr}")
-            assert tr.hwrite == False
-            tr.hresp = 0    #TODO Handle error scenario here
-            if tr.htrans == HTRANS_TYPE.NONSEQUENTIAL:
-                instr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
-                instr.instrTesting.setupSystemForInstruction(self.reg, self.mem)
-                # TODO handle delay
-                self.logger.info(f"Transaction received : {instr}")
-                tr.hrdata = instr.rv_instr.instruction_value
+        if self.passif:
+            while True:
+                tr :AHBTransfer = None
+                # self.logger.info("Entering while loop")
+                tr = await self.i_bus_slave_port.get()
+                # self.logger.info(f"Transfer received : {tr}")
+                assert tr.hwrite == 0
+                if tr.htrans == HTRANS_TYPE.IDLE:
+                    tr.hrdata = 0
+                    tr.hresp = 0
+                else:
+                    try:
+                        tr.hrdata = self.mem.ReadMemWord(tr.haddr)
+                    except:
+                        tr.hresp = 1
+                        tr.hrdata = random.getrandbits(32)
+                    else:
+                        tr.hresp = 0
+                    self.logger.info(f"Transfer received on ibus : {tr}")
                 await self.i_bus_slave_port.put(tr)
-                self.seq_item_port.item_done()
-            else:
-                tr.hrdata = 0   # TODO Randomize value
-                await self.i_bus_slave_port.put(tr)
+        else:
+            while True:
+                tr :AHBTransfer = None
+                tr = await self.i_bus_slave_port.get()
+                self.logger.debug(f"Read request received from the Slave manager {tr}")
+                assert tr.hwrite == False
+                tr.hresp = 0    #TODO Handle error scenario here
+                if tr.htrans == HTRANS_TYPE.NONSEQUENTIAL:
+                    instr :RiscVInstructionSeqItem = await self.seq_item_port.get_next_item()
+                    instr.instrTesting.setupSystemForInstruction(self.reg, self.mem)
+                    # TODO handle delay
+                    self.logger.info(f"Transaction received : {instr}")
+                    tr.hrdata = instr.rv_instr.instruction_value
+                    await self.i_bus_slave_port.put(tr)
+                    self.seq_item_port.item_done()
+                else:
+                    tr.hrdata = 0   # TODO Randomize value
+                    await self.i_bus_slave_port.put(tr)
                 
             
             

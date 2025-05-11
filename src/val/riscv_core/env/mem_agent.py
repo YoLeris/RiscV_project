@@ -80,4 +80,12 @@ class SimpleMemAgent(uvm_component):
                             f"\n\tValue above maximum word value : {self.__valueAboveMax}")
         assert error == 0
         
+    def LoadBinary(self, file):
+        self.logger.info(f"Loading program from filepath : {file}")
+        with open(file, 'rb') as f:
+            program = f.read().hex() 
+            print(type(program))
+            for i in range(int(len(program)/8)):
+                hex_str = program[i*8 + 6:i*8 + 8] + program[i*8 + 4:i*8 + 6] + program[i*8 + 2:i*8 + 4] + program[i*8 : i*8 + 2]
+                self.__mem[i*4] = int(hex_str, 16)
 

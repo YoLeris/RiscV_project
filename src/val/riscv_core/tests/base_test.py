@@ -17,18 +17,13 @@ class BaseTest(uvm_test):
 
     async def run_phase(self):
         self.logger.debug("Start run_phase")
-        # self.raise_objection()
         cocotb.start_soon(self.timeout_checker())
-        # seqr = ConfigDB().get(self, "", "SEQR")
-        # seq = Seq.create("seq")
-        # await seq.start(seqr)
-        # await ClockCycles(cocotb.top.clk, 5)  # to do last transaction
-        # self.drop_objection()
 
     def end_of_elaboration_phase(self):
         self.set_logging_level_hier(DEBUG)
     
     async def timeout_checker(self):
         await Timer(self.timeout, units="ns")
-        self.logger.fatal(f"Timeout ({self.timeout} ns) reached by the simulation. Killing simulation.")
+        # self.logger.fatal(f"Timeout ({self.timeout} ns) reached by the simulation. Killing simulation.")
+        assert 0, f"Timeout ({self.timeout} ns) reached by the simulation. Killing simulation."
         self.drop_objection()

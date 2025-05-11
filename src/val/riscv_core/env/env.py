@@ -31,13 +31,16 @@ class Coverage(uvm_subscriber):
         #                       f"Missed: {set(AluOps)-self.cvg}")
 
 class Env(uvm_env):
-    def __init__(self, name, parent, nb_instruction_expected=0):
+    def __init__(self, name, parent, nb_instruction_expected=0, load_program=False):
         super().__init__(name, parent)
         self.nb_instruction_expected = nb_instruction_expected
+        self.load_program = load_program
+        self.binfile = None
 
     def build_phase(self):
-        self.mon = Monitor("mon", self)
-        self.scoreboard = Scoreboard("scoreboard", self, nb_instruction_expected=self.nb_instruction_expected)
+        if not self.load_program:
+            self.mon = Monitor("mon", self)
+            self.scoreboard = Scoreboard("scoreboard", self, nb_instruction_expected=self.nb_instruction_expected)
         self.coverage = Coverage("coverage", self)
         self.driver = Driver("driver", self)
         self.seqr = uvm_sequencer("seqr", self)
@@ -55,9 +58,12 @@ class Env(uvm_env):
         self.driver.mem = self.simple_mem
         self.driver.d_bus_slave_port = self.ahb2driver_d_bus.slave
         self.driver.i_bus_slave_port = self.ahb2driver_i_bus.slave
-        self.mon.clk = self.clk_agent
-        self.mon.reg = self.reg_agent
-        self.mon.mem = self.simple_mem
+        if self.load_program:
+            self.driver.passif = True
+        else:
+            self.mon.clk = self.clk_agent
+            self.mon.reg = self.reg_agent
+            self.mon.mem = self.simple_mem
         self.d_bus_ahb_agent.clk = self.clk_agent
         self.d_bus_ahb_agent.master_port = self.ahb2driver_d_bus.master
         self.i_bus_ahb_agent.clk = self.clk_agent
@@ -67,6 +73,9 @@ class Env(uvm_env):
 
 
     def connect_phase(self):
-        self.mon.ap.connect(self.scoreboard.tr_export)
+        if self.load_program:
+            self.simple_mem.LoadBinary(self.binfile)
+        else:
+            self.mon.ap.connect(self.scoreboard.tr_export)
         self.driver.seq_item_port.connect(self.seqr.seq_item_export)
         
