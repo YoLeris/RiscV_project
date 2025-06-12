@@ -9,3 +9,4 @@ dist/val-0.0.0-py3.10.egg
 val.egg-info/
 venv/
 **/sim_build/
+riscv_software_tests/output
