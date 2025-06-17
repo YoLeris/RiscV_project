@@ -7,6 +7,7 @@ from env.driver import Driver
 from env.ahb_assertion import AhbAssertion
 from env.assertion import Assertion
 from env.mem_agent import SimpleMemAgent
+from env.EndSimulationMonitor import EndSimulationMonitor
 from common.agents.ahb_manager_agent import AHBManagerAgent
 from common.agents.ahb_slave_agent import AHBSlaveAgent
 from common.agents.master_slave_bus import MasterSlaveBus
@@ -60,6 +61,7 @@ class Env(uvm_env):
         self.driver.i_bus_slave_port = self.ahb2driver_i_bus.slave
         if self.load_program:
             self.driver.passif = True
+            self.end_mon = EndSimulationMonitor("end_mon", self)
         else:
             self.mon.clk = self.clk_agent
             self.mon.reg = self.reg_agent
@@ -75,6 +77,7 @@ class Env(uvm_env):
     def connect_phase(self):
         if self.load_program:
             self.simple_mem.LoadBinary(self.binfile)
+            self.d_bus_ahb_agent.ap.connect(self.end_mon.tr_export)
         else:
             self.mon.ap.connect(self.scoreboard.tr_export)
         self.driver.seq_item_port.connect(self.seqr.seq_item_export)

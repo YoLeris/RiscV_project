@@ -41,4 +41,5 @@ clean:
 	rm -rf sim_build
 	rm -rf */*/*/sim_build
 	rm -f  */*/*/dump.fst
+	rm -rf src/val/riscv_core/sim_run
 	[ ! -d riscv_software_tests ] || $(MAKE) -C riscv_software_tests -f $(rv_tests_src_dir)/Makefile src_dir=$(rv_tests_src_dir) XLEN=32 clean

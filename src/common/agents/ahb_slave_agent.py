@@ -30,7 +30,7 @@ class AHBSlaveAgent(uvm_component):
         return super().connect_phase()
 
     def end_of_elaboration_phase(self):
-        self.set_logging_level_hier(INFO)
+        self.set_logging_level_hier("ERROR")
 
     async def run_phase(self):
         self.logger.debug(f"Start run_phase")

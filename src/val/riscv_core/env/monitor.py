@@ -171,5 +171,3 @@ class Monitor(uvm_component):
             # Monitor does not care about hready as the risc will always map it to the hreadyout value.
             if hreadyout == 1 and htrans == HTRANS_TYPE.NONSEQUENTIAL:
                 cocotb.start_soon(self.sampleInstruction(haddr))
-            
-        

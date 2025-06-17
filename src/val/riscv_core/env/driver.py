@@ -95,7 +95,7 @@ class Driver(uvm_driver):
                         tr.hrdata = random.getrandbits(32)
                     else:
                         tr.hresp = 0
-                    self.logger.info(f"Transfer received on ibus : {tr}")
+                    self.logger.debug(f"Transfer received on ibus : {tr}")
                 await self.i_bus_slave_port.put(tr)
         else:
             while True:

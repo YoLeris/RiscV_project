@@ -76,10 +76,10 @@ class AHBManagerAgent(uvm_component):
         await self.clk.RisingEdge()
         self.logger.debug("Drive hready to 0 after rising edge of the clock to make sure the next transaction is not started")
         self.hready = 0
-        self.logger.info(f"Send transaction to the slave model : {tr}")
+        self.logger.debug(f"Send transaction to the slave model : {tr}")
         await self.master_port.put(tr)
         tr :AHBTransfer = await self.master_port.get()
-        self.logger.info(f"Receive response transaction from the slave model : {tr}")
+        self.logger.debug(f"Receive response transaction from the slave model : {tr}")
         #TODO handle delay
         await self.clk.WaitDrivingTime()
         self.logger.debug("Drive ahb response for the data phase")
