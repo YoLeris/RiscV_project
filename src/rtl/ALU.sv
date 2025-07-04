@@ -24,7 +24,7 @@ always_comb begin
         XOR: word_output = word_in_a ^ word_in_b;
         SLL: word_output = word_in_a << num_bit_to_shift;
         SRL: word_output = word_in_a >> num_bit_to_shift;
-        SRA: word_output = word_in_a >>> num_bit_to_shift;
+        SRA: word_output = $signed(word_in_a) >>> num_bit_to_shift; //{{num_bit_to_shift{word_in_a[31]}},word_in_a[31:num_bit_to_shift]};
         default: word_output = 0;
     endcase
 end

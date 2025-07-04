@@ -15,13 +15,11 @@ module riscv_core #(
 
 // Instruction fetch
 logic[XLEN-1:0] instr;
-logic instr_valid;
-logic instr_fetch_pc_increment;
-logic[XLEN-1:0] next_pc;
 logic[XLEN-1:0] instr_pc;
 ahb_if_manager #(.ADDR_WIDTH(XLEN), .DATA_WIDTH(XLEN)) i_bus_man ();
 
 // Decoder  
+logic[XLEN-1:0]         instruction;
 logic[LOG2_XLEN-1:0]    bank_rd_reg1_index;
 logic[LOG2_XLEN-1:0]    bank_rd_reg2_index;
 logic[LOG2_XLEN-1:0]    bank_wr_reg_index;
@@ -37,12 +35,21 @@ logic                   instr_fetch_change_pc;
 logic[XLEN-1:0]         instr_fetch_new_pc_value;
 logic                   halt_instr_fetch;
 logic[ADDR_WIDTH-1:0]   lsu_imm_address;
-MUX_PC                  mux_pc;
 OPCODE_CLU              clu_operation;
 logic[XLEN-1:0]         clu_word_in_a_dec;
 logic[XLEN-1:0]         clu_word_in_b_dec;
 MUX_ALU_TYPE            mux_clu_word_in_a;
 MUX_ALU_TYPE            mux_clu_word_in_b;
+logic                   instr_fetch_jump; // Indicate that a jump instruction is on the EX stage to change the PC
+logic                   instr_fetch_branch; // Indicate that a branch instruction is on the EX stage to change the PC
+logic[ADDR_WIDTH-1:0]   pc_add_immediate; // Immediate value to add to the PC
+logic[ADDR_WIDTH-1:0]   pc_add_instr_addr; // PC of the instruction
+logic                   is_pc_add_reg; // Indicate if the immediate value is a register value or an immediate value
+logic[XLEN-1:0]         new_pc_value;
+logic jump_ignore_instruction; // Indicate that the instruction should be ignored due to the jump being performed
+logic branch_flush_pipeline; // Indicate that the branch is taken and the pipeline needs to be flushed
+logic taking_branch; // Indicate that a branch is taken
+logic stall_pipeline; // Indicate that the pipeline is stalled and the PC should not be increased
 
 // ALU
 logic[XLEN-1:0] alu_word_output, temp_alu_word_output;
@@ -59,9 +66,6 @@ logic invert_clu_result;
 logic[XLEN-1:0] bank_rd_reg1_word;
 logic[XLEN-1:0] bank_rd_reg2_word;
 logic[XLEN-1:0] bank_wr_reg_word;
-logic           pc_increment;
-logic           new_pc;
-logic[XLEN-1:0] new_pc_value;
 logic[XLEN-1:0] pc;
 
 // LSU
@@ -149,64 +153,34 @@ assign lsu_address = mux_lsu_use_addr_adder ? lsu_imm_address + bank_rd_reg1_wor
 // LSU Write data selection
 assign lsu_write_data = mux_lsu_write_data ? bank_rd_reg2_word : '0;
 
-// Multiplexer for next PC value
-always_comb begin
-    unique case (mux_pc)
-        NORMAL: begin 
-            next_pc = pc;
-            new_pc = '0;
-            new_pc_value = '0;
-            pc_increment = instr_fetch_pc_increment;
-        end
-        JUMP: begin 
-            next_pc = temp_alu_word_output;
-            new_pc = '1;
-            new_pc_value = temp_alu_word_output;
-            pc_increment = '1;
-        end
-        BRANCH: begin
-            if (invert_clu_result ^ temp_clu_word_output) begin
-                next_pc = temp_alu_word_output;
-                new_pc = '1;
-                new_pc_value = temp_alu_word_output;
-                pc_increment = '1;
-            end
-            else begin
-                next_pc = pc;
-                new_pc = '0;
-                new_pc_value = '0;
-                pc_increment = instr_fetch_pc_increment;                
-            end
-        end
-        default: begin
-            next_pc = '0;
-            new_pc = '0;
-            new_pc_value = '0;
-            pc_increment = '0;  
-            // TODO Trigger a violation
-        end
-    endcase
+assign taking_branch = branch_flush_pipeline ? '0 : instr_fetch_branch & (invert_clu_result ^ temp_clu_word_output);
+assign instr_fetch_change_pc = branch_flush_pipeline ? '0 : instr_fetch_jump | taking_branch;
+assign new_pc_value = pc_add_immediate + (is_pc_add_reg ? bank_rd_reg1_word : pc_add_instr_addr);
+assign instruction = jump_ignore_instruction | branch_flush_pipeline ? '0 : instr;
+
+always_ff @( posedge clk, rst ) begin
+    if (rst) begin
+        branch_flush_pipeline <= '0;
+    end
+    else begin
+        branch_flush_pipeline <= taking_branch;
+    end
 end
 
 instructor_fetch instructor_fetch (
     .clk(clk),
     .rst(rst),
     .instruction(instr),
-    .instr_valid(instr_valid),
     .instr_pc(instr_pc),
-    .pc(next_pc),
-    .pc_increment(instr_fetch_pc_increment),
-    .halt_instr_fetch(halt_instr_fetch),
+    .pc_from_alu(new_pc_value),
+    .change_pc(instr_fetch_change_pc),
+    .halt_instr_fetch(instr_fetch_change_pc ? '0: stall_pipeline),
     .i_bus(i_bus_man)
 );
 
 RiscV_integer_registers_state bank_register (
     .clk(clk),
     .rst(rst),
-    .pc_increment(pc_increment),
-    .new_pc(new_pc),
-    .new_pc_value(new_pc_value),
-    .pc(pc),
     .rd_reg1_index(bank_rd_reg1_index),
     .rd_reg2_index(bank_rd_reg2_index),
     .wr_reg_index(bank_wr_reg_index),
@@ -258,7 +232,7 @@ LSU lsu (
     .write_op(lsu_write_op),    // 1 for write, 0 for read
     .sign_extension(lsu_sign_extension), // 1 for signed, 0 for unsigned
     .write_data(lsu_write_data),
-    .start_transaction(lsu_start_transaction),
+    .start_transaction(branch_flush_pipeline ? '0 : lsu_start_transaction),
     .read_data(lsu_read_data),
     .load_store_done(),
     .load_store_started(),
@@ -269,8 +243,7 @@ LSU lsu (
 riscv_decoder decoder (
     .clk(clk),
     .rst(rst),
-    .instruction(instr),
-    .instr_valid(i_bus.hready),
+    .instruction(instruction),
     .instr_pc(instr_pc),
     .bank_rd_reg1_index(bank_rd_reg1_index),
     .bank_rd_reg2_index(bank_rd_reg2_index),
@@ -278,7 +251,6 @@ riscv_decoder decoder (
     .bank_wr_value(bank_wr_value),
     .bank_wr_en(bank_wr_en),
     .mux_bank_wr_reg_word(mux_bank_wr_reg_word),
-    .mux_pc(mux_pc),
     .alu_word_in_a(alu_word_in_a),
     .alu_word_in_b(alu_word_in_b),
     .alu_operation(alu_operation),
@@ -290,7 +262,14 @@ riscv_decoder decoder (
     .mux_clu_word_in_a(mux_clu_word_in_a),
     .mux_clu_word_in_b(mux_clu_word_in_b),
     .invert_clu_result(invert_clu_result),
-    .halt_instr_fetch(halt_instr_fetch),
+    .is_pc_add_reg(is_pc_add_reg),
+    .pc_add_immediate(pc_add_immediate),
+    .pc_add_instr_addr(pc_add_instr_addr),
+    .jump_instruction(instr_fetch_jump),
+    .branch_instruction(instr_fetch_branch),
+    .jump_ignore_instruction(jump_ignore_instruction),
+    .branch_flush_pipeline(branch_flush_pipeline),
+    .stall_pipeline(stall_pipeline),
     .lsu_address(lsu_imm_address),
     .lsu_bytes_copied(lsu_bytes_copied),
     .lsu_write_op(lsu_write_op),

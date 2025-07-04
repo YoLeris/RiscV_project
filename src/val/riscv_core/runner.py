@@ -2,6 +2,7 @@ import os
 import sys
 import glob
 import time
+import shutil
 
 from pathlib import Path
 
@@ -30,6 +31,18 @@ def test_riscv_isa_test_runner(test_type="rv32ui", testname="rv32ui-p-simple", r
 
     sim_run_dir = proj_path / "sim_run" / testname
     sim_run_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy the test binary to the simulation run directory
+    test_bin_path = bin_path / f"{testname}.bin"
+    if not test_bin_path.exists():
+        raise FileNotFoundError(f"Test binary {test_bin_path} does not exist. Please ensure the test is built correctly.")
+    shutil.copy(test_bin_path, sim_run_dir / f"{testname}.bin")
+
+    #Copy the test dump file to the simulation run directory
+    test_dump_path = bin_path / f"{testname}.dump"
+    if not test_dump_path.exists():
+        raise FileNotFoundError(f"Test dump file {test_dump_path} does not exist. Please ensure the test is built correctly.")
+    shutil.copy(test_dump_path, sim_run_dir / f"{testname}.dump")
 
     # Source files (only from hdl_path, not subfolders)
     sources = [
@@ -79,7 +92,11 @@ if __name__ == "__main__":
         os.system(f"make -C {top_path} rv_tests")
         if not bin_output_path.exists():
             raise RuntimeError("Failed to build the RISC-V tests. Please check the Makefile and ensure the tests are built correctly.")
-    testlist = [os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(bin_output_path / "*.bin"))]
+    if len(sys.argv) > 1:
+        testname = sys.argv[1]
+        testlist = [f"rv32ui-p-{testname}"]
+    else:
+        testlist = [os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(bin_output_path / "*.bin"))]
     test_results = {}
     num_passed = 0
     for test in testlist:
