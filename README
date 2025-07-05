@@ -4,7 +4,7 @@ Only Support Basic RV32I ISA instruction (FENCE, ECALL and EBREAK not implemente
 
 AHB bus for instruction and data, no cache at the moment. Misaligned access are not supported.
 
-This RISCV core was developped with verilator, cocotb and pyuvm.
+This RISCV core was developped with verilator, cocotb and pyuvm. The riscv-tests project was used to validate part of the RISCV specification. Link : https://github.com/riscv-software-src/riscv-tests
 
 1. Installation
 
