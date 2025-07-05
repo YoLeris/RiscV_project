@@ -1,10 +1,10 @@
 RISC V processor implementing RV32 ISA with single core
 
-Only Support Basic RV32 ISA instruction (FENCE, ECALL and EBREAK not implemented), no exception or interruption handled at the moment.
+Only Support Basic RV32I ISA instruction (FENCE, ECALL and EBREAK not implemented), no exception or interruption handled at the moment.
 
-AHB bus for instruction and data, no cache at the moment.
+AHB bus for instruction and data, no cache at the moment. Misaligned access are not supported.
 
-No binary loading available at the moment, only randomized instruction testing.
+This RISCV core was developped with verilator, cocotb and pyuvm.
 
 1. Installation
 
@@ -19,13 +19,22 @@ source create_venv.sh
 After that only sourcing the virtual environment is needed :
 source venv/bin/activate
 
+2. Repo structure
+
+src : Contain the RTL code and the validation testbenches of the riscv_core
+riscv_software_tests : Contain the riscv-tests repo used to test the different RV32I instruction, with the corresponding Makefile and required local file to adapt the test framework to this simulation environment. All the RV32I test can be build using the command : make rv_tests
+
 2. Running simulation
 
-From the top of the repo run the following command to start the compilation of the model and the simulation :
+There is two types of simulation : running a single binary program with a python script or running a dedicated UVM test through a make command.
+
+To run all the binary programs present in riscv_software_tests (the scripts will build the tb and the binary program as well) : python src/val/riscv_core/runner.py
+
+To run the dedicated UVM test, from the top of the repo run the following command to start the compilation of the model and the simulation :
 make riscv_core
 
 The following target are available :
- - alu
+ - alu (Failing)
  - lsu 
  - bank_register
- - riscv_core : Will run randomized instruction on the riscv_core for all implemented instruction.
+ - riscv_core : Will run randomized instruction on the riscv_core for all implemented instruction. Failing at the moment

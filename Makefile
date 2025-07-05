@@ -13,19 +13,11 @@ ifeq ($(TEST), )
 else
 	MODULE_ARG = "MODULE=$(TEST)"
 endif
+
 $(info MODULE_ARG value $(MODULE_ARG))
 
 $(MODULE): $(VERILOG_SOURCES)
 	$(MAKE) -C src/val/$@
-
-# alu: $(VERILOG_SOURCES)
-# 	$(MAKE) -C src/val/alu 
-
-# bank_register: $(VERILOG_SOURCES)
-# 	$(MAKE) -C src/val/bank_register
-	
-# reg_bank: $(VERILOG_SOURCES)
-# 	$(MAKE) -C src/val/tests/register_bank
 
 # Generate the riscv-tests binary
 PARENT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
