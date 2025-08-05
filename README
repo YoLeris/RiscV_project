@@ -38,3 +38,5 @@ The following target are available :
  - lsu 
  - bank_register
  - riscv_core : Will run randomized instruction on the riscv_core for all implemented instruction. Failing at the moment
+
+Test codeowner
